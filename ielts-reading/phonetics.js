@@ -212,7 +212,22 @@
     "vindicate": "ˈvɪndɪkeɪt",
     "in respect of": "ɪn rɪˈspekt əv",
     "lavishly": "ˈlævɪʃli",
-    "dedication": "ˌdedɪˈkeɪʃən"
+    "dedication": "ˌdedɪˈkeɪʃən",
+    // Risk taking
+    "dispute": "dɪˈspjuːt",
+    "minuscule": "ˈmɪnɪskjuːl",
+    "irrationally": "ɪˈræʃənəli",
+    "perceptive": "pəˈseptɪv",
+    "disregard": "ˌdɪsrɪˈɡɑːd",
+    "misinterpret": "ˌmɪsɪnˈtɜːprɪt",
+    "mounting": "ˈmaʊntɪŋ",
+    "distinction": "dɪˈstɪŋkʃən",
+    "confer": "kənˈfɜː",
+    "be oblivious to": "biː əˈblɪviəs tuː",
+    "take precedence over": "teɪk ˈpresɪdəns ˈəʊvə",
+    "confess": "kənˈfes",
+    "temperament": "ˈtemprəmənt",
+    "portray with honesty": "pɔːˈtreɪ wɪð ˈɒnɪsti"
   };
 
   function fallback(term) {
