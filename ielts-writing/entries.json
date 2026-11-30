@@ -558,5 +558,85 @@
   ],
   "note": "万能反驳句式：Far from + 动词-ing, 主语 + can only / actually ...，用来直接反驳某项措施的效果，跨所有议论文话题通用。",
   "page": ""
+ },
+ {
+  "id": "写作-society-06:cross language and cultural barriers",
+  "book": "写作-society-06",
+  "term": "cross language and cultural barriers",
+  "meaning": "跨越语言和文化障碍",
+  "phonetic": "",
+  "source": "写作-society-06 · 写作词块",
+  "sentence": "I strongly believe that music can strengthen the bond between people of different cultures and ages, as it crosses language and cultural barriers.",
+  "translation": "我坚信音乐能拉近不同文化和年龄人群的距离，因为它能跨越语言和文化障碍。",
+  "target": "crosses language and cultural barriers",
+  "extensions": [
+   {
+    "meaning": "换语境用：跨越语言和文化障碍",
+    "example": "International sporting events can help people cross language and cultural barriers.",
+    "translation": "国际体育赛事能够帮助人们跨越语言和文化障碍。"
+   }
+  ],
+  "note": "动词可用 cross 或更正式的 transcend（注意 transcend 是动词，名词「障碍」保留 barriers）；cultural 为形容词。",
+  "page": ""
+ },
+ {
+  "id": "写作-society-06:of all ages and backgrounds",
+  "book": "写作-society-06",
+  "term": "of all ages and backgrounds",
+  "meaning": "各年龄段和背景的",
+  "phonetic": "",
+  "source": "写作-society-06 · 写作词块",
+  "sentence": "For example, at concerts, audiences of all ages and backgrounds sing along to the same song and share a sense of connection.",
+  "translation": "例如在演唱会上，各年龄段和背景的观众跟着同一首歌合唱并共享联结感。",
+  "target": "of all ages and backgrounds",
+  "extensions": [
+   {
+    "meaning": "换语境用：各年龄段和背景的",
+    "example": "Public libraries welcome readers of all ages and backgrounds.",
+    "translation": "公共图书馆欢迎各个年龄段和背景的读者。"
+   }
+  ],
+  "note": "表示年龄和背景时统一用介词 of（不要把 ages 搭在 from 后面）；前面可配 audiences / readers / citizens / individuals。",
+  "page": ""
+ },
+ {
+  "id": "写作-society-06:share a sense of connection",
+  "book": "写作-society-06",
+  "term": "share a sense of connection",
+  "meaning": "共享联结感 / 归属感",
+  "phonetic": "",
+  "source": "写作-society-06 · 写作词块",
+  "sentence": "For example, at concerts, audiences of all ages and backgrounds sing along to the same song and share a sense of connection.",
+  "translation": "例如在演唱会上，各年龄段和背景的观众跟着同一首歌合唱并共享联结感。",
+  "target": "share a sense of connection",
+  "extensions": [
+   {
+    "meaning": "换语境用：共享联结感 / 归属感",
+    "example": "Community festivals allow neighbours to share a sense of connection.",
+    "translation": "社区节日让邻里之间能够共享联结感。"
+   }
+  ],
+  "note": "a sense of connection 表示人与人之间的联结感；同类高频搭配还有 a sense of belonging（归属感）。",
+  "page": ""
+ },
+ {
+  "id": "写作-society-06:create common ground among",
+  "book": "写作-society-06",
+  "term": "create common ground among",
+  "meaning": "在……之间建立共同点 / 共同话题",
+  "phonetic": "",
+  "source": "写作-society-06 · 写作词块",
+  "sentence": "This, in turn, can create common ground among individuals and encourage meaningful conversations.",
+  "translation": "这反过来能在人与人之间建立共同点，并促进有意义的交流。",
+  "target": "create common ground among",
+  "extensions": [
+   {
+    "meaning": "换语境用：在……之间建立共同点 / 共同话题",
+    "example": "Group projects on campus can create common ground among students and promote cooperation.",
+    "translation": "校园里的团队项目能够在学生之间建立共同话题并促进合作。"
+   }
+  ],
+  "note": "common ground 不可数，不加 a；后接介词 among + 复数人群（如 students / individuals / colleagues）。",
+  "page": ""
  }
 ]
