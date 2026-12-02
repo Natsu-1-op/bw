@@ -227,7 +227,15 @@
     "take precedence over": "teɪk ˈpresɪdəns ˈəʊvə",
     "confess": "kənˈfes",
     "temperament": "ˈtemprəmənt",
-    "portray with honesty": "pɔːˈtreɪ wɪð ˈɒnɪsti"
+    "portray with honesty": "pɔːˈtreɪ wɪð ˈɒnɪsti",
+    "deceptively simple": "dɪˈseptɪvli ˈsɪmpəl",
+    "undertaking": "ˌʌndəˈteɪkɪŋ",
+    "faultless": "ˈfɔːltləs",
+    "tedium": "ˈtiːdiəm",
+    "transcribe": "trænˈskraɪb",
+    "come to a head": "kʌm tuː ə hed",
+    "determination": "dɪˌtɜːmɪˈneɪʃən",
+    "prematurely": "ˌpreməˈtʃʊəli"
   };
 
   function fallback(term) {
