@@ -235,7 +235,16 @@
     "transcribe": "trænˈskraɪb",
     "come to a head": "kʌm tuː ə hed",
     "determination": "dɪˌtɜːmɪˈneɪʃən",
-    "prematurely": "ˌpreməˈtʃʊəli"
+    "prematurely": "ˌpreməˈtʃʊəli",
+    "encompass": "ɪnˈkʌmpəs",
+    "tailor": "ˈteɪlə",
+    "department store": "dɪˈpɑːtmənt stɔː",
+    "dissipation": "ˌdɪsɪˈpeɪʃən",
+    "contrary to popular belief": "ˈkɒntrəri tuː ˈpɒpjələ bɪˈliːf",
+    "dictate": "dɪkˈteɪt",
+    "draw inspiration from": "drɔː ˌɪnspəˈreɪʃən frɒm",
+    "predetermined": "ˌpriːdɪˈtɜːmɪnd",
+    "collectively known as": "kəˈlektɪvli nəʊn æz"
   };
 
   function fallback(term) {
