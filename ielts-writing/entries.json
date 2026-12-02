@@ -638,5 +638,85 @@
   ],
   "note": "common ground 不可数，不加 a；后接介词 among + 复数人群（如 students / individuals / colleagues）。",
   "page": ""
+ },
+ {
+  "id": "写作-education-07:real-world limits",
+  "book": "写作-education-07",
+  "term": "real-world limits",
+  "meaning": "现实限制",
+  "phonetic": "",
+  "source": "写作-education-07 · 写作词块",
+  "sentence": "One major disadvantage of telling young people that hard work can achieve anything is that it ignores real-world limits such as capacity and opportunities.",
+  "translation": "告诉年轻人努力就能做到一切的一个主要坏处是，它忽略了能力与机会等现实限制。",
+  "target": "real-world limits",
+  "extensions": [
+   {
+    "meaning": "换语境用：现实限制",
+    "example": "Policy makers should consider real-world limits such as funding and time before launching new projects.",
+    "translation": "政策制定者在启动新项目前，应当考虑资金和时间等现实限制。"
+   }
+  ],
+  "note": "复合形容词 real-world 加连字符修饰复数 limits；后面常接 such as ... 举例，用来反驳理想化观点非常利落。",
+  "page": ""
+ },
+ {
+  "id": "写作-education-07:go beyond their current abilities",
+  "book": "写作-education-07",
+  "term": "go beyond their current abilities",
+  "meaning": "超出他们当前的能力范围",
+  "phonetic": "",
+  "source": "写作-education-07 · 写作词块",
+  "sentence": "Although hard work can help children overcome most difficulties, some unrealistic goals simply go beyond their current abilities.",
+  "translation": "尽管努力能帮助孩子克服大多数困难，但有些不切实际的目标确实超出了他们当前的能力范围。",
+  "target": "go beyond their current abilities",
+  "extensions": [
+   {
+    "meaning": "换语境用：超出他们当前的能力范围",
+    "example": "Assigning tasks that go beyond their current abilities may cause great stress for new employees.",
+    "translation": "分配超出新员工当前能力范围的任务可能会给他们带来巨大压力。"
+   }
+  ],
+  "note": "go beyond + 名词 表示「超出……范围」；当定语修饰 tasks/goals 时别忘加关系代词 that（tasks that go beyond ...）。",
+  "page": ""
+ },
+ {
+  "id": "写作-education-07:leave them with a strong sense of",
+  "book": "写作-education-07",
+  "term": "leave them with a strong sense of",
+  "meaning": "给他们留下强烈的……感",
+  "phonetic": "",
+  "source": "写作-education-07 · 写作词块",
+  "sentence": "Chasing such goals not only wastes time, but also leaves them with a strong sense of failure.",
+  "translation": "追逐这类目标不仅浪费时间，还会给他们留下强烈的挫败感。",
+  "target": "leaves them with a strong sense of",
+  "extensions": [
+   {
+    "meaning": "换语境用：给他们留下强烈的……感",
+    "example": "Participating in community volunteer activities may leave young people with a strong sense of achievement.",
+    "translation": "参与社区志愿活动能给年轻人留下强烈的成就感。"
+   }
+  ],
+  "note": "leave sb. with a strong sense of + 抽象名词（failure 挫败感 / achievement 成就感 / belonging 归属感），比 have 更有画面感。",
+  "page": ""
+ },
+ {
+  "id": "写作-education-07:lead to a situation where",
+  "book": "写作-education-07",
+  "term": "lead to a situation where",
+  "meaning": "导致一种……的局面",
+  "phonetic": "",
+  "source": "写作-education-07 · 写作词块",
+  "sentence": "This, in turn, can lead to a situation where they give up easily even when facing tasks they could handle before.",
+  "translation": "这反过来可能导致一种局面：哪怕面对以前能应对的任务，他们也会轻易放弃。",
+  "target": "lead to a situation where",
+  "extensions": [
+   {
+    "meaning": "换语境用：导致一种……的局面",
+    "example": "Overusing smartphones can lead to a situation where family members rarely talk face to face.",
+    "translation": "过度使用智能手机可能导致家庭成员很少面对面交流的局面。"
+   }
+  ],
+  "note": "situation 在英文里被视为抽象场景，后面引出完整句子时必须用 where（= in which），不能用 that 或直接省略。",
+  "page": ""
  }
 ]
