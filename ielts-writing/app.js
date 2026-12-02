@@ -76,6 +76,25 @@
   };
   const visible = (id, show) => { $(id).hidden = !show; };
 
+  function scrollToCard(el) {
+    if (el) requestAnimationFrame(() => el.scrollIntoView({behavior: 'smooth', block: 'start'}));
+  }
+
+  function syncDock() {
+    const active = Boolean(session || errorSession);
+    const isError = Boolean(errorSession);
+    const revealed = isError ? Boolean(errorSession?.revealed) : Boolean(session?.revealed);
+    document.body.classList.toggle('is-studying', active);
+    document.body.classList.toggle('answer-open', active && revealed);
+    visible('action-dock', active);
+    visible('dock-question-actions', active && !revealed);
+    visible('dock-rating-actions', active && revealed);
+    if (active) {
+      label('dock-reveal', isError ? '查看改法' : '查看答案');
+      $('dock-good').innerHTML = isError ? '认识<small>一眼看出</small>' : '认识<small>独立想起</small>';
+    }
+  }
+
   function resolveGroupParam(names, raw) {
     const trimmed = raw.trim();
     if (!trimmed) return '';
@@ -295,9 +314,10 @@
     $('prompt').lang = 'zh-Hans';
     renderClozeSentence($('cloze-sentence'), cloze.clozeEn);
     visible('answer', false);
-    visible('question-actions', true);
     visible('card', true);
-    $('prompt').focus();
+    syncDock();
+    $('prompt').focus({preventScroll: true});
+    scrollToCard($('card'));
   }
 
   function startSession(onlyNew = false) {
@@ -347,13 +367,14 @@
     const word = session.words[session.index];
     const cloze = session.cloze || study.buildCloze(word, progress[word.id]?.reviews || 0);
     session.revealed = true;
-    visible('question-actions', false);
     label('term', cloze.expected || word.term);
     markTarget($('sentence'), word, cloze.en || word.sentence, cloze.expected);
     label('translation', cloze.zh || word.translation || '');
     label('note', word.note || '');
     visible('answer', true);
-    $('term').focus();
+    syncDock();
+    $('term').focus({preventScroll: true});
+    scrollToCard($('card'));
   }
 
   function recordAnswer(rate) {
@@ -400,6 +421,7 @@
     session = null;
     for (const id of ['group', 'limit']) $(id).disabled = false;
     visible('card', false);
+    syncDock();
     updateOverview();
 
     $('summary').replaceChildren(...results.map(reviewItem));
@@ -418,7 +440,8 @@
       $('scene').querySelector('summary').focus();
     };
     visible('finish', true);
-    $('finish-title').focus();
+    $('finish-title').focus({preventScroll: true});
+    scrollToCard($('finish'));
   }
 
   function showErrorCard() {
@@ -436,9 +459,10 @@
     label('error-tag', (errorSession.index + 1) + ' / ' + errorSession.words.length + ' · ' + card.tag + ' · ' + stage);
     label('error-wrong', card.wrong);
     visible('error-answer', false);
-    visible('error-question-actions', true);
     visible('error-card', true);
-    $('error-wrong').focus();
+    syncDock();
+    $('error-wrong').focus({preventScroll: true});
+    scrollToCard($('error-card'));
   }
 
   function startErrorSession() {
@@ -462,11 +486,12 @@
     if (!errorSession || errorSession.revealed) return;
     const card = errorSession.words[errorSession.index];
     errorSession.revealed = true;
-    visible('error-question-actions', false);
     label('error-right', card.right);
     label('error-note', card.note);
     visible('error-answer', true);
-    $('error-right').focus();
+    syncDock();
+    $('error-right').focus({preventScroll: true});
+    scrollToCard($('error-card'));
   }
 
   function recordErrorAnswer(rate) {
@@ -513,6 +538,7 @@
     const results = errorSession.results;
     errorSession = null;
     visible('error-card', false);
+    syncDock();
     updateOverview();
     $('error-summary').replaceChildren(...results.map(errorReviewItem));
     const needsReview = results.filter(result => result.rate === 'again');
@@ -522,7 +548,8 @@
         + (needsReview.length && Number.isFinite(next) ? ' · 忘记错句将在 ' + formatTime(next) + ' 进入巩固' : '')
       : '本轮尚未作答，随时可以重新开始。');
     visible('error-finish', true);
-    $('error-finish-title').focus();
+    $('error-finish-title').focus({preventScroll: true});
+    scrollToCard($('error-finish'));
   }
 
   function usableExtension(word) {
@@ -655,17 +682,12 @@
   $('start').onclick = () => startSession(false);
   $('start-new').onclick = () => startSession(true);
   $('end').onclick = finishSession;
-  $('reveal').onclick = reveal;
-  $('skip').onclick = () => recordAnswer('skip');
-  document.querySelectorAll('[data-rate]').forEach(button => {
-    button.onclick = () => recordAnswer(button.dataset.rate);
-  });
   $('error-start').onclick = startErrorSession;
   $('error-end').onclick = finishErrorSession;
-  $('error-reveal').onclick = revealErrorCard;
-  $('error-skip').onclick = () => recordErrorAnswer('skip');
-  document.querySelectorAll('[data-error-rate]').forEach(button => {
-    button.onclick = () => recordErrorAnswer(button.dataset.errorRate);
+  $('dock-reveal').onclick = () => { if (errorSession) revealErrorCard(); else reveal(); };
+  $('dock-skip').onclick = () => { if (errorSession) recordErrorAnswer('skip'); else recordAnswer('skip'); };
+  document.querySelectorAll('[data-dock-rate]').forEach(button => {
+    button.onclick = () => { if (errorSession) recordErrorAnswer(button.dataset.dockRate); else recordAnswer(button.dataset.dockRate); };
   });
   document.addEventListener('keydown', event => {
     if ((!session && !errorSession) || event.metaKey || event.ctrlKey || event.altKey) return;

@@ -79,19 +79,11 @@
         <p class="sub card-tip">先在心里完整说出整句英文，再点「查看答案」</p>
         <h3 id="prompt" class="prompt" tabindex="-1"></h3>
         <p id="cloze-sentence" class="cloze" lang="en" hidden></p>
-        <div id="question-actions" class="actions">
-          <button id="reveal" type="button" class="primary">查看答案</button>
-          <button id="skip" type="button" class="quiet">跳过</button>
-        </div>
         <div id="answer" class="answer" hidden>
           <h3 id="term" class="english" lang="en" tabindex="-1"></h3>
           <p id="sentence" class="sentence" lang="en"></p>
           <p id="translation"></p>
           <p id="note" class="sub"></p>
-          <div class="actions ratings" aria-label="自评">
-            <button type="button" data-rate="again">忘记<small>3分钟后巩固</small></button>
-            <button id="good" type="button" data-rate="good" class="primary">认识<small>独立想起</small></button>
-          </div>
         </div>
       </div>
       <div id="finish" class="exercise" hidden>
@@ -120,17 +112,9 @@
         </div>
         <p class="sub card-meaning">先在心里找出错处并默改，再点「查看改法」：</p>
         <p id="error-wrong" class="error-wrong" lang="en"></p>
-        <div id="error-question-actions" class="actions">
-          <button id="error-reveal" type="button" class="primary">查看改法</button>
-          <button id="error-skip" type="button" class="quiet">跳过</button>
-        </div>
         <div id="error-answer" class="answer" hidden>
           <p id="error-right" class="error-right" lang="en" tabindex="-1"></p>
           <p id="error-note" class="sub"></p>
-          <div class="actions ratings" aria-label="改错自评">
-            <button type="button" data-error-rate="again">忘记<small>3分钟后巩固</small></button>
-            <button id="error-good" type="button" data-error-rate="good" class="primary">认识<small>一眼看出</small></button>
-          </div>
         </div>
       </div>
       <div id="error-finish" class="exercise" hidden>
@@ -222,5 +206,17 @@
       <p id="notice" class="sub" role="status"></p>
     </details>
   </main>
+  <footer id="action-dock" class="action-dock" hidden>
+    <div class="wrap">
+      <div id="dock-question-actions" class="actions dock-question-actions">
+        <button id="dock-reveal" type="button" class="primary">查看答案</button>
+        <button id="dock-skip" type="button" class="quiet">跳过</button>
+      </div>
+      <div id="dock-rating-actions" class="actions dock-rating-actions" hidden>
+        <button id="dock-again" type="button" data-dock-rate="again">忘记<small>3分钟后巩固</small></button>
+        <button id="dock-good" type="button" data-dock-rate="good" class="primary">认识<small>独立想起</small></button>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
