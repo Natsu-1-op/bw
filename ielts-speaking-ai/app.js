@@ -1,0 +1,999 @@
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const KEY_STORAGE = 'ielts_speaking_gemini_key';
+  const MODEL_STORAGE = 'ielts_speaking_gemini_model';
+  const DATA_STORAGE = 'ielts_speaking_ai_data_v1';
+
+  const state = {
+    part: 'part1',
+    topic: null,
+    questionIndex: 0,
+    currentQuestion: '',
+    turns: [],
+    helpCountInRound: 0,
+    helpLevelSumInRound: 0,
+    currentHelp: null,
+    currentHelpLevel: 1,
+    activeMode: null, // 'answer' | 'help' | 'retry'
+    recorder: null,
+    mediaStream: null,
+    chunks: [],
+    recStartMs: 0,
+    recTimerId: null,
+    p2TimerId: null,
+    p2RemainSec: 0,
+    busy: false,
+    objectUrls: [],
+    reviewData: null
+  };
+
+  function loadData() {
+    try {
+      const raw = localStorage.getItem(DATA_STORAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          stats: {
+            rounds: Number(parsed?.stats?.rounds) || 0,
+            answers: Number(parsed?.stats?.answers) || 0,
+            durationSec: Number(parsed?.stats?.durationSec) || 0,
+            helpCalls: Number(parsed?.stats?.helpCalls) || 0,
+            helpLevelSum: Number(parsed?.stats?.helpLevelSum) || 0,
+            unclearCount: Number(parsed?.stats?.unclearCount) || 0
+          },
+          phrases: Array.isArray(parsed?.phrases) ? parsed.phrases : []
+        };
+      }
+    } catch (e) {}
+    return {
+      stats: { rounds: 0, answers: 0, durationSec: 0, helpCalls: 0, helpLevelSum: 0, unclearCount: 0 },
+      phrases: []
+    };
+  }
+
+  function saveData(data) {
+    try {
+      localStorage.setItem(DATA_STORAGE, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  function getApiKey() {
+    return (sessionStorage.getItem(KEY_STORAGE) || '').trim();
+  }
+
+  function getModel() {
+    return el('model-select').value || sessionStorage.getItem(MODEL_STORAGE) || 'gemini-2.5-flash';
+  }
+
+  function refreshKeyUi() {
+    const key = getApiKey();
+    const savedModel = sessionStorage.getItem(MODEL_STORAGE);
+    if (savedModel && el('model-select').querySelector(`option[value="${savedModel}"]`)) {
+      el('model-select').value = savedModel;
+    }
+    if (key) {
+      el('api-key').value = key;
+      el('key-badge').textContent = '已保存（仅本标签页）';
+      el('key-badge').className = 'badge ok';
+      el('key-panel').open = false;
+    } else {
+      el('api-key').value = '';
+      el('key-badge').textContent = '未填写 Key';
+      el('key-badge').className = 'badge';
+      el('key-panel').open = true;
+    }
+  }
+
+  function populateTopics() {
+    const part = el('part-select').value;
+    state.part = part;
+    const list = (window.SPEAKING_TOPICS && window.SPEAKING_TOPICS[part]) || [];
+    el('topic-select').replaceChildren(...list.map(t => new Option(t.title, t.id)));
+  }
+
+  function formatSec(sec) {
+    const s = Math.max(0, Math.round(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function unlockSpeech() {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.resume();
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.rate = 1;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) {
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+    }
+  }
+
+  function speakEnglish(text, force = false) {
+    if (!text || !('speechSynthesis' in window)) return;
+    if (!force && !el('auto-speak').checked) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'en-GB';
+      utter.rate = Number(el('rate-select').value) || 1;
+      const voices = window.speechSynthesis.getVoices();
+      const gbVoice = voices.find(v => /^en[-_]GB/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+      if (gbVoice) utter.voice = gbVoice;
+      window.speechSynthesis.speak(utter);
+    } catch (e) {}
+  }
+
+  function pickMimeType() {
+    if (typeof MediaRecorder === 'undefined') return '';
+    const candidates = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
+    if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
+    return candidates.find(type => MediaRecorder.isTypeSupported(type)) || '';
+  }
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const result = String(reader.result || '');
+        const comma = result.indexOf(',');
+        resolve(comma >= 0 ? result.slice(comma + 1) : result);
+      };
+      reader.onerror = () => reject(new Error('读取录音数据失败'));
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function extractJson(text) {
+    const cleaned = String(text || '').trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/\s*```$/, '')
+      .trim();
+    return JSON.parse(cleaned);
+  }
+
+  async function callGemini({ parts, systemInstruction, temperature = 0.3 }) {
+    const key = getApiKey();
+    if (!key) throw new Error('请先在上方填写并保存 Gemini API Key。');
+    const model = getModel();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const body = {
+      contents: [{ role: 'user', parts }],
+      generationConfig: {
+        temperature,
+        responseMimeType: 'application/json'
+      }
+    };
+    if (systemInstruction) {
+      body.systemInstruction = { parts: [{ text: systemInstruction }] };
+    }
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.error?.message || `HTTP ${res.status}`;
+      if (res.status === 400 || res.status === 401 || res.status === 403) {
+        throw new Error(`API 鉴权或参数失败：${msg}`);
+      }
+      if (res.status === 429) {
+        throw new Error(`请求过于频繁或配额受限（429）：${msg}`);
+      }
+      throw new Error(`模型调用失败：${msg}`);
+    }
+    const rawText = (data?.candidates?.[0]?.content?.parts || [])
+      .map(p => p.text || '')
+      .join('\n')
+      .trim();
+    if (!rawText) throw new Error('模型未返回有效文本，请重试。');
+    try {
+      return extractJson(rawText);
+    } catch (e) {
+      throw new Error('模型返回格式解析失败，请重试一次。');
+    }
+  }
+
+  function renderTranscriptWithUnclear(container, text) {
+    container.textContent = '';
+    const pieces = String(text || '').split(/(\[unclear\])/gi);
+    for (const part of pieces) {
+      if (!part) continue;
+      if (/^\[unclear\]$/i.test(part)) {
+        const span = document.createElement('span');
+        span.className = 'unclear';
+        span.textContent = '[unclear]';
+        container.appendChild(span);
+      } else {
+        container.appendChild(document.createTextNode(part));
+      }
+    }
+  }
+
+  function appendExaminerTurn(text) {
+    state.turns.push({ role: 'examiner', text });
+    const card = document.createElement('div');
+    card.className = 'turn examiner';
+
+    const meta = document.createElement('div');
+    meta.className = 'turn-meta';
+    const label = document.createElement('span');
+    label.textContent = '考官提问';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = '重听';
+    btn.addEventListener('click', () => speakEnglish(text, true));
+    meta.append(label, btn);
+
+    const p = document.createElement('p');
+    p.textContent = text;
+
+    card.append(meta, p);
+    el('timeline').appendChild(card);
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function appendCandidateTurn({ audioUrl, durationSec, transcript, unclearCount }) {
+    state.turns.push({ role: 'candidate', durationSec, transcript, unclearCount, audioUrl });
+    const card = document.createElement('div');
+    card.className = 'turn candidate';
+
+    const meta = document.createElement('div');
+    meta.className = 'turn-meta';
+    const left = document.createElement('span');
+    left.textContent = `你的回答（逐字转写 · ${durationSec.toFixed(1)} 秒）`;
+    const right = document.createElement('span');
+    right.textContent = unclearCount > 0 ? `含 ${unclearCount} 处听不清` : '语音清晰';
+    meta.append(left, right);
+
+    const p = document.createElement('p');
+    renderTranscriptWithUnclear(p, transcript || '[无语音内容]');
+
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.preload = 'metadata';
+    audio.src = audioUrl;
+
+    card.append(meta, p, audio);
+    el('timeline').appendChild(card);
+    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function setBusy(isBusy, statusText = '') {
+    state.busy = isBusy;
+    el('record-btn').disabled = isBusy;
+    el('open-help-btn').disabled = isBusy;
+    el('help-send-btn').disabled = isBusy;
+    el('help-rec-btn').disabled = isBusy;
+    el('finish-round-btn').disabled = isBusy || !state.turns.some(t => t.role === 'candidate');
+    el('next-q-btn').disabled = isBusy;
+    if (statusText !== null) el('session-status').textContent = statusText;
+  }
+
+  function releaseMic() {
+    if (state.recTimerId) {
+      clearInterval(state.recTimerId);
+      state.recTimerId = null;
+    }
+    if (state.mediaStream) {
+      state.mediaStream.getTracks().forEach(track => {
+        try { track.stop(); } catch (e) {}
+      });
+      state.mediaStream = null;
+    }
+    state.recorder = null;
+  }
+
+  function stopP2Timer() {
+    if (state.p2TimerId) {
+      clearInterval(state.p2TimerId);
+      state.p2TimerId = null;
+    }
+    el('timer-label').textContent = 'Part 2 计时：已停止';
+  }
+
+  function startP2Timer(seconds, labelPrefix) {
+    stopP2Timer();
+    state.p2RemainSec = seconds;
+    const render = () => {
+      el('timer-label').textContent = `${labelPrefix}：剩余 ${formatSec(state.p2RemainSec)}`;
+    };
+    render();
+    state.p2TimerId = setInterval(() => {
+      state.p2RemainSec -= 1;
+      if (state.p2RemainSec <= 0) {
+        stopP2Timer();
+        el('timer-label').textContent = `${labelPrefix}结束`;
+        return;
+      }
+      render();
+    }, 1000);
+  }
+
+  function setPromptDisplay(questionText, bullets = []) {
+    state.currentQuestion = questionText;
+    el('current-question').textContent = questionText;
+    const ul = el('cue-bullets');
+    if (bullets && bullets.length) {
+      ul.replaceChildren(...bullets.map(b => {
+        const li = document.createElement('li');
+        li.textContent = b;
+        return li;
+      }));
+      ul.hidden = false;
+    } else {
+      ul.hidden = true;
+      ul.replaceChildren();
+    }
+  }
+
+  function resetRound({ part, topic, customQuestion }) {
+    releaseMic();
+    stopSpeaking();
+    stopP2Timer();
+    for (const url of state.objectUrls) {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }
+    state.objectUrls = [];
+    state.turns = [];
+    state.helpCountInRound = 0;
+    state.helpLevelSumInRound = 0;
+    state.currentHelp = null;
+    state.reviewData = null;
+
+    state.part = part;
+    state.topic = topic;
+    state.questionIndex = 0;
+
+    el('timeline').replaceChildren();
+    el('help-panel').hidden = true;
+    el('help-result').hidden = true;
+    el('help-text').value = '';
+    el('help-status').textContent = '';
+    el('review-card').hidden = true;
+    el('retry-box').hidden = true;
+    el('retry-audio-wrap').hidden = true;
+    el('retest-box').hidden = true;
+
+    const partLabel = part === 'part1' ? 'Part 1' : part === 'part2' ? 'Part 2' : 'Part 3';
+    el('session-badge').textContent = partLabel;
+    el('session-topic').textContent = customQuestion ? '相近题复测' : (topic ? topic.title : '');
+    el('p2-timer').hidden = part !== 'part2';
+
+    let firstQuestion = customQuestion || '';
+    let bullets = [];
+    if (!firstQuestion && topic) {
+      if (part === 'part2') {
+        firstQuestion = topic.cue;
+        bullets = topic.bullets || [];
+      } else {
+        firstQuestion = topic.questions[0];
+      }
+    }
+
+    setPromptDisplay(firstQuestion, bullets);
+    el('session-card').hidden = false;
+    appendExaminerTurn(firstQuestion);
+    speakEnglish(firstQuestion);
+    setBusy(false, '点击「开始回答」开始录音；思考停顿不会被打断。');
+    el('session-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function startRecording(mode) {
+    if (state.busy || state.recorder) return;
+    if (!getApiKey()) {
+      el('key-panel').open = true;
+      el('api-key').focus();
+      el('session-status').textContent = '请先粘贴并保存 Gemini API Key。';
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      el('session-status').textContent = '当前浏览器不支持录音，请在 Safari / Chrome 中使用 HTTPS 访问。';
+      return;
+    }
+    stopSpeaking();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = pickMimeType();
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      state.mediaStream = stream;
+      state.recorder = recorder;
+      state.chunks = [];
+      state.activeMode = mode;
+      state.recStartMs = Date.now();
+
+      recorder.ondataavailable = e => {
+        if (e.data && e.data.size > 0) state.chunks.push(e.data);
+      };
+      recorder.onstop = async () => {
+        const finishedMode = state.activeMode;
+        const durationSec = Math.max(0.5, (Date.now() - state.recStartMs) / 1000);
+        const actualType = (recorder.mimeType || mimeType || 'audio/mp4').split(';')[0];
+        const blob = new Blob(state.chunks, { type: actualType });
+        state.activeMode = null;
+        releaseMic();
+        resetRecordingButtons();
+
+        if (!blob.size || finishedMode === 'cancelled') return;
+        if (finishedMode === 'answer') await handleCandidateAudio(blob, actualType, durationSec);
+        else if (finishedMode === 'help') await handleHelpAudio(blob, actualType);
+        else if (finishedMode === 'retry') await handleRetryAudio(blob, actualType, durationSec);
+      };
+
+      recorder.start();
+      updateRecordingButtons(mode);
+    } catch (err) {
+      releaseMic();
+      resetRecordingButtons();
+      el('session-status').textContent = '无法打开麦克风：请检查浏览器麦克风权限。';
+    }
+  }
+
+  function updateRecordingButtons(mode) {
+    if (mode === 'answer') {
+      el('record-btn').textContent = '我说完了（00:00）';
+      el('record-btn').classList.add('recording');
+      el('cancel-rec-btn').hidden = false;
+      el('open-help-btn').disabled = true;
+      el('finish-round-btn').disabled = true;
+      el('session-status').textContent = '正在录音…停顿思考不会抢话，说完后点「我说完了」。';
+      state.recTimerId = setInterval(() => {
+        const sec = (Date.now() - state.recStartMs) / 1000;
+        el('record-btn').textContent = `我说完了（${formatSec(sec)}）`;
+      }, 400);
+    } else if (mode === 'help') {
+      el('help-rec-btn').textContent = '停止并发送中文';
+      el('help-rec-btn').classList.add('recording');
+      el('help-status').textContent = '正在录你的中文求助…';
+    } else if (mode === 'retry') {
+      el('retry-rec-btn').textContent = '停止重说';
+      el('retry-rec-btn').classList.add('recording');
+      el('retry-status').textContent = '正在录制重说…';
+    }
+  }
+
+  function resetRecordingButtons() {
+    el('record-btn').textContent = '开始回答';
+    el('record-btn').classList.remove('recording');
+    el('cancel-rec-btn').hidden = true;
+    el('help-rec-btn').textContent = '录一句中文';
+    el('help-rec-btn').classList.remove('recording');
+    el('retry-rec-btn').textContent = '录制重说';
+    el('retry-rec-btn').classList.remove('recording');
+    el('open-help-btn').disabled = state.busy;
+    el('finish-round-btn').disabled = state.busy || !state.turns.some(t => t.role === 'candidate');
+  }
+
+  function stopRecording(cancel = false) {
+    if (!state.recorder) return;
+    if (cancel) state.activeMode = 'cancelled';
+    try {
+      if (state.recorder.state !== 'inactive') state.recorder.stop();
+    } catch (e) {
+      releaseMic();
+      resetRecordingButtons();
+    }
+  }
+
+  async function handleCandidateAudio(blob, mimeType, durationSec) {
+    const audioUrl = URL.createObjectURL(blob);
+    state.objectUrls.push(audioUrl);
+    setBusy(true, '正在上传语音并由 Gemini Flash 逐字识别与生成追问…');
+    try {
+      const base64 = await blobToBase64(blob);
+      const historyText = state.turns
+        .map(t => (t.role === 'examiner' ? `Examiner: ${t.text}` : `Candidate: ${t.transcript}`))
+        .join('\n');
+      const prompt = [
+        `Current IELTS Speaking (${state.part.toUpperCase()}) prompt shown to candidate:`,
+        state.currentQuestion,
+        state.part === 'part2' && state.topic?.bullets ? `Cue bullets: ${state.topic.bullets.join('; ')}` : '',
+        historyText ? `Previous conversation:\n${historyText}` : '',
+        'Listen to the attached candidate audio and respond ONLY with a JSON object with keys:',
+        '- "transcript": STRICTLY VERBATIM transcription of the candidate audio. Preserve ALL grammar errors, incomplete sentences, false starts, repetitions, filler words (um, uh), and any Chinese words spoken. NEVER fix or polish their English. Mark genuinely unintelligible segments as [unclear].',
+        '- "unclear_count": integer count of [unclear] markers in transcript.',
+        '- "examiner_reply": natural, concise IELTS examiner follow-up question (1-2 short sentences max) reacting specifically to what the candidate just said. Keep it spoken and natural.'
+      ].filter(Boolean).join('\n\n');
+
+      const result = await callGemini({
+        systemInstruction: 'You are a supportive yet realistic IELTS Speaking examiner and strict verbatim transcriber. Accuracy of verbatim transcription is critical: never silently correct candidate mistakes.',
+        parts: [
+          { text: prompt },
+          { inlineData: { mimeType, data: base64 } }
+        ],
+        temperature: 0.35
+      });
+
+      const transcript = String(result.transcript || '').trim();
+      const unclearCount = Number(result.unclear_count) || (transcript.match(/\[unclear\]/gi) || []).length;
+      const reply = String(result.examiner_reply || 'Could you tell me a little more about that?').trim();
+
+      appendCandidateTurn({ audioUrl, durationSec, transcript, unclearCount });
+      state.currentQuestion = reply;
+      el('current-question').textContent = reply;
+      el('cue-bullets').hidden = true;
+      appendExaminerTurn(reply);
+      speakEnglish(reply);
+      setBusy(false, '可以点击「开始回答」继续作答，或随时点「结束本轮并点评」。');
+    } catch (err) {
+      setBusy(false, err.message || '处理录音失败，请检查 Key 或网络后重试。');
+    }
+  }
+
+  function renderHelpLevels() {
+    if (!state.currentHelp) return;
+    const h = state.currentHelp;
+    el('help-l1').textContent = `${h.level1_keywords || ''}${h.zh_understood ? `（理解你想说：${h.zh_understood}）` : ''}`;
+    el('help-l2').textContent = h.level2_starter || '';
+    el('help-l3-easy').textContent = h.level3_easy || '';
+    el('help-l3-native').textContent = h.level3_native ? `更地道：${h.level3_native}` : '';
+
+    el('help-l2-box').hidden = state.currentHelpLevel < 2;
+    el('help-l3-box').hidden = state.currentHelpLevel < 3;
+    el('unlock-l2-btn').hidden = state.currentHelpLevel >= 2;
+    el('unlock-l3-btn').hidden = state.currentHelpLevel !== 2;
+    el('help-result').hidden = false;
+  }
+
+  async function requestChineseHelp({ chineseText = '', blob = null, mimeType = '' }) {
+    if (!getApiKey()) {
+      el('help-status').textContent = '请先填写并保存 Gemini API Key。';
+      return;
+    }
+    setBusy(true, null);
+    el('help-status').textContent = '正在根据当前题目生成 3 级表达提示…';
+    try {
+      const lastCandidate = [...state.turns].reverse().find(t => t.role === 'candidate');
+      const parts = [{
+        text: [
+          `Current IELTS question: ${state.currentQuestion}`,
+          lastCandidate ? `What the candidate already said earlier: ${lastCandidate.transcript}` : '',
+          chineseText ? `Candidate's Chinese request (text): ${chineseText}` : 'Listen to the candidate’s Chinese voice request in the attached audio.',
+          'Return ONLY a JSON object with keys:',
+          '- "zh_understood": concise Chinese summary of what the candidate wants to express.',
+          '- "level1_keywords": 2-4 useful English keywords/phrases separated by " / " (so they can try forming the sentence themselves).',
+          '- "level2_starter": a short English sentence starter ending with "..." (e.g. "If I get home late, I can...") matching their previous context.',
+          '- "level3_easy": one complete, natural, easy-to-speak English sentence (Band 6-6.5 level) conveying their exact meaning.',
+          '- "level3_native": one concise, more idiomatic spoken alternative (Band 7+ level).'
+        ].filter(Boolean).join('\n\n')
+      }];
+      if (blob) {
+        const base64 = await blobToBase64(blob);
+        parts.push({ inlineData: { mimeType, data: base64 } });
+      }
+      const res = await callGemini({
+        systemInstruction: 'You are a bilingual Chinese-English IELTS speaking coach. Give practical spoken English, never stiff written essay phrasing.',
+        parts,
+        temperature: 0.3
+      });
+
+      state.currentHelp = res;
+      state.currentHelpLevel = 1;
+      state.helpCountInRound += 1;
+      state.helpLevelSumInRound += 1;
+      renderHelpLevels();
+      el('help-status').textContent = '已生成第 1 级关键词，先试试自己连成句；接不上再点下面展开。';
+      el('save-phrase-btn').disabled = false;
+      el('save-phrase-btn').textContent = '存为待复测表达';
+      setBusy(false, null);
+    } catch (err) {
+      el('help-status').textContent = err.message || '求助请求失败，请重试。';
+      setBusy(false, null);
+    }
+  }
+
+  async function handleHelpAudio(blob, mimeType) {
+    await requestChineseHelp({ blob, mimeType });
+  }
+
+  async function finishRoundAndReview() {
+    const candidateTurns = state.turns.filter(t => t.role === 'candidate');
+    if (!candidateTurns.length) return;
+    setBusy(true, '正在生成本轮单点反馈（只抓最影响交流的 1 处）…');
+    try {
+      const dialogue = state.turns
+        .map((t, idx) => t.role === 'examiner'
+          ? `[Examiner] ${t.text}`
+          : `[Candidate #${idx + 1}, ${t.durationSec.toFixed(1)}s] ${t.transcript}`)
+        .join('\n');
+
+      const prompt = [
+        `IELTS Speaking Practice (${state.part.toUpperCase()} - ${state.topic ? state.topic.title : 'Retest'})`,
+        `Dialogue:\n${dialogue}`,
+        'Return ONLY a JSON object for focused coaching (NO numeric band scores here):',
+        '- "clarity_summary": brief Chinese note on speech clarity based objectively on [unclear] markers or hesitations.',
+        '- "focus_point_title": short Chinese title for the SINGLE most impactful point to fix (e.g. "补充具体细节" / "过去时态保持一致" / "替换中式直译").',
+        '- "original_excerpt": exact verbatim quote from candidate turns showing that issue.',
+        '- "issue_reason": 1-2 sentences in Chinese explaining objectively why improving this helps communication.',
+        '- "improved_sentence": one natural spoken English revision the candidate can immediately say aloud.',
+        '- "retest_question": one fresh, slightly rephrased IELTS speaking question on a similar theme to test independent production right away.'
+      ].join('\n\n');
+
+      const review = await callGemini({
+        systemInstruction: 'You are an encouraging, concise IELTS speaking coach. Focus strictly on ONE most valuable improvement based on verbatim evidence. Do not invent errors not present in the transcript.',
+        parts: [{ text: prompt }],
+        temperature: 0.35
+      });
+
+      state.reviewData = review;
+      renderReviewCard(review);
+
+      const data = loadData();
+      const totalDur = candidateTurns.reduce((acc, t) => acc + t.durationSec, 0);
+      const totalUnclear = candidateTurns.reduce((acc, t) => acc + (t.unclearCount || 0), 0);
+      data.stats.rounds += 1;
+      data.stats.answers += candidateTurns.length;
+      data.stats.durationSec += totalDur;
+      data.stats.helpCalls += state.helpCountInRound;
+      data.stats.helpLevelSum += state.helpLevelSumInRound;
+      data.stats.unclearCount += totalUnclear;
+      saveData(data);
+      renderQueueAndMetrics();
+
+      setBusy(false, '本轮点评已生成，建议先针对这 1 处重说一遍。');
+    } catch (err) {
+      setBusy(false, err.message || '生成点评失败，请重试。');
+    }
+  }
+
+  function renderReviewCard(review) {
+    const body = el('review-body');
+    body.replaceChildren();
+
+    const makeBlock = (title, contentText, withSpeakBtn = false) => {
+      const div = document.createElement('div');
+      div.className = 'review-item';
+      const strong = document.createElement('strong');
+      strong.textContent = title;
+      const p = document.createElement('p');
+      p.textContent = contentText || '—';
+      div.append(strong, p);
+      if (withSpeakBtn && contentText) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'top-gap-sm';
+        btn.textContent = '朗读示范';
+        btn.addEventListener('click', () => speakEnglish(contentText, true));
+        div.appendChild(btn);
+      }
+      return div;
+    };
+
+    body.append(
+      makeBlock('客观可懂度检查', review.clarity_summary),
+      makeBlock(`本次只改这 1 处：${review.focus_point_title || '核心改法'}`,
+        `原话：${review.original_excerpt || '（见上方转写）'}\n建议原因：${review.issue_reason || ''}`),
+      makeBlock('顺口改法示范（可直接跟读重说）', review.improved_sentence, true)
+    );
+
+    el('retry-box').hidden = false;
+    if (review.retest_question) {
+      el('retest-question').textContent = review.retest_question;
+      el('retest-box').hidden = false;
+    }
+    el('review-card').hidden = false;
+    el('review-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function handleRetryAudio(blob, mimeType, durationSec) {
+    const url = URL.createObjectURL(blob);
+    state.objectUrls.push(url);
+    el('retry-audio').src = url;
+    el('retry-audio-wrap').hidden = false;
+    el('retry-status').textContent = `已录重说（${durationSec.toFixed(1)} 秒），正在核对转写…`;
+    try {
+      const base64 = await blobToBase64(blob);
+      const res = await callGemini({
+        systemInstruction: 'Strict verbatim English transcriber. Do not fix candidate mistakes.',
+        parts: [
+          { text: 'Transcribe this retry recording verbatim as JSON {"transcript":"..."}.' },
+          { inlineData: { mimeType, data: base64 } }
+        ],
+        temperature: 0.1
+      });
+      el('retry-transcript').textContent = `重说逐字稿：${res.transcript || ''}`;
+      el('retry-status').textContent = '重说核对完成，可回放对比效果。';
+    } catch (err) {
+      el('retry-status').textContent = '录音已保存可回放（转写核对跳过：' + err.message + '）';
+    }
+  }
+
+  function renderQueueAndMetrics() {
+    const data = loadData();
+    const s = data.stats;
+    const avgSec = s.answers ? (s.durationSec / s.answers).toFixed(1) + 's' : '—';
+    const avgHelpLvl = s.helpCalls ? (s.helpLevelSum / s.helpCalls).toFixed(1) + ' 级' : '—';
+    const indepCount = data.phrases.filter(p => p.status === 'independent').length;
+    const indepRate = data.phrases.length ? Math.round((indepCount / data.phrases.length) * 100) + '%' : '—';
+
+    el('metrics-grid').replaceChildren(
+      makeMetric(String(s.rounds), '累计练习轮次'),
+      makeMetric(avgSec, '平均每答时长'),
+      makeMetric(avgHelpLvl, '平均求助级别'),
+      makeMetric(indepRate, `独立说出 (${indepCount}/${data.phrases.length})`)
+    );
+
+    el('queue-count').textContent = `${data.phrases.length} 条`;
+    const listEl = el('phrase-list');
+    if (!data.phrases.length) {
+      const empty = document.createElement('p');
+      empty.className = 'sub';
+      empty.textContent = '还没有保存过求助表达。卡住时点「用中文求助」，顺便就能把真正卡壳的表达存进这里复测。';
+      listEl.replaceChildren(empty);
+      return;
+    }
+
+    const cards = data.phrases.slice().reverse().map((item, revIdx) => {
+      const realIdx = data.phrases.length - 1 - revIdx;
+      const card = document.createElement('div');
+      card.className = 'phrase-card';
+
+      const head = document.createElement('div');
+      head.className = 'row space-between';
+      const title = document.createElement('strong');
+      title.textContent = item.zh || '未命名中文意思';
+      const badge = document.createElement('span');
+      badge.className = item.status === 'independent' ? 'badge ok' : 'badge accent';
+      badge.textContent = item.status === 'independent' ? '已独立说出' : `提示后说出（${item.helpLevelUsed || 1} 级）`;
+      head.append(title, badge);
+
+      const meta = document.createElement('p');
+      meta.className = 'sub';
+      meta.textContent = `话题：${item.topicTitle || '口语练习'}`;
+
+      const answerBox = document.createElement('div');
+      answerBox.className = 'top-gap-sm';
+      answerBox.hidden = true;
+      answerBox.textContent = [
+        item.keywords ? `关键词：${item.keywords}` : '',
+        item.easySentence ? `顺口句：${item.easySentence}` : '',
+        item.nativeUpgrade ? `地道版：${item.nativeUpgrade}` : ''
+      ].filter(Boolean).join('\n');
+      answerBox.style.whiteSpace = 'pre-line';
+
+      const actions = document.createElement('div');
+      actions.className = 'row';
+      const toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.textContent = '看英文提示';
+      toggleBtn.addEventListener('click', () => {
+        answerBox.hidden = !answerBox.hidden;
+        toggleBtn.textContent = answerBox.hidden ? '看英文提示' : '收起英文';
+      });
+
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.textContent = '朗读';
+      speakBtn.addEventListener('click', () => speakEnglish(item.easySentence || item.keywords, true));
+
+      const masterBtn = document.createElement('button');
+      masterBtn.type = 'button';
+      masterBtn.textContent = item.status === 'independent' ? '改回待巩固' : '我能独立说出了';
+      masterBtn.addEventListener('click', () => {
+        const d = loadData();
+        const target = d.phrases[realIdx];
+        if (target) {
+          target.status = target.status === 'independent' ? 'guided' : 'independent';
+          saveData(d);
+          renderQueueAndMetrics();
+        }
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.textContent = '删除';
+      delBtn.addEventListener('click', () => {
+        const d = loadData();
+        d.phrases.splice(realIdx, 1);
+        saveData(d);
+        renderQueueAndMetrics();
+      });
+
+      actions.append(toggleBtn, speakBtn, masterBtn, delBtn);
+      card.append(head, meta, answerBox, actions);
+      return card;
+    });
+    listEl.replaceChildren(...cards);
+  }
+
+  function makeMetric(value, label) {
+    const div = document.createElement('div');
+    div.className = 'metric';
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    const span = document.createElement('span');
+    span.textContent = label;
+    div.append(strong, span);
+    return div;
+  }
+
+  // Event bindings
+  el('save-key-btn').addEventListener('click', () => {
+    const val = el('api-key').value.trim();
+    if (!val) {
+      el('key-status').textContent = '请先粘贴有效 API Key。';
+      return;
+    }
+    sessionStorage.setItem(KEY_STORAGE, val);
+    sessionStorage.setItem(MODEL_STORAGE, el('model-select').value);
+    refreshKeyUi();
+    el('key-status').textContent = 'Key 已保存在当前标签页 sessionStorage。';
+  });
+
+  el('clear-key-btn').addEventListener('click', () => {
+    sessionStorage.removeItem(KEY_STORAGE);
+    refreshKeyUi();
+    el('key-status').textContent = '已清除当前标签页保存的 Key。';
+  });
+
+  el('test-key-btn').addEventListener('click', async () => {
+    const val = el('api-key').value.trim();
+    if (val) sessionStorage.setItem(KEY_STORAGE, val);
+    sessionStorage.setItem(MODEL_STORAGE, el('model-select').value);
+    refreshKeyUi();
+    el('key-status').textContent = '正在测试连接 Gemini API…';
+    try {
+      const res = await callGemini({
+        parts: [{ text: 'Reply strictly with JSON {"ok":true}' }],
+        temperature: 0
+      });
+      el('key-status').textContent = res?.ok ? `连接成功（当前模型：${getModel()}）。` : '已收到响应，可开始练习。';
+    } catch (err) {
+      el('key-status').textContent = err.message;
+    }
+  });
+
+  el('part-select').addEventListener('change', populateTopics);
+
+  el('start-btn').addEventListener('click', () => {
+    unlockSpeech();
+    if (!getApiKey()) {
+      el('key-panel').open = true;
+      el('api-key').focus();
+      el('setup-status').textContent = '请先在上方保存 Gemini API Key 再开始。';
+      return;
+    }
+    el('setup-status').textContent = '';
+    const part = el('part-select').value;
+    const topicId = el('topic-select').value;
+    const topic = (window.SPEAKING_TOPICS?.[part] || []).find(t => t.id === topicId) || null;
+    resetRound({ part, topic });
+  });
+
+  el('replay-q-btn').addEventListener('click', () => speakEnglish(state.currentQuestion, true));
+
+  el('next-q-btn').addEventListener('click', () => {
+    if (!state.topic || state.part === 'part2') {
+      const followUp = state.topic?.followUp || 'What made you choose that topic?';
+      setPromptDisplay(followUp);
+      appendExaminerTurn(followUp);
+      speakEnglish(followUp);
+      return;
+    }
+    const qs = state.topic.questions || [];
+    state.questionIndex = (state.questionIndex + 1) % qs.length;
+    const q = qs[state.questionIndex];
+    setPromptDisplay(q);
+    appendExaminerTurn(q);
+    speakEnglish(q);
+  });
+
+  el('prep-timer-btn').addEventListener('click', () => startP2Timer(60, '准备时间'));
+  el('talk-timer-btn').addEventListener('click', () => startP2Timer(120, '陈述时间'));
+  el('stop-timer-btn').addEventListener('click', stopP2Timer);
+
+  el('record-btn').addEventListener('click', () => {
+    if (state.recorder && state.activeMode === 'answer') stopRecording(false);
+    else startRecording('answer');
+  });
+
+  el('cancel-rec-btn').addEventListener('click', () => stopRecording(true));
+
+  el('open-help-btn').addEventListener('click', () => {
+    el('help-panel').hidden = !el('help-panel').hidden;
+    if (!el('help-panel').hidden) el('help-text').focus();
+  });
+
+  el('close-help-btn').addEventListener('click', () => {
+    el('help-panel').hidden = true;
+  });
+
+  el('help-rec-btn').addEventListener('click', () => {
+    if (state.recorder && state.activeMode === 'help') stopRecording(false);
+    else startRecording('help');
+  });
+
+  el('help-send-btn').addEventListener('click', () => {
+    const txt = el('help-text').value.trim();
+    if (!txt) {
+      el('help-status').textContent = '请先输入你想表达的中文，或点击「录一句中文」。';
+      return;
+    }
+    requestChineseHelp({ chineseText: txt });
+  });
+
+  el('unlock-l2-btn').addEventListener('click', () => {
+    state.currentHelpLevel = 2;
+    state.helpLevelSumInRound += 1;
+    renderHelpLevels();
+  });
+
+  el('unlock-l3-btn').addEventListener('click', () => {
+    state.currentHelpLevel = 3;
+    state.helpLevelSumInRound += 1;
+    renderHelpLevels();
+  });
+
+  el('speak-easy-btn').addEventListener('click', () => {
+    if (state.currentHelp?.level3_easy) speakEnglish(state.currentHelp.level3_easy, true);
+  });
+
+  el('speak-native-btn').addEventListener('click', () => {
+    if (state.currentHelp?.level3_native) speakEnglish(state.currentHelp.level3_native, true);
+  });
+
+  el('save-phrase-btn').addEventListener('click', () => {
+    if (!state.currentHelp) return;
+    const data = loadData();
+    data.phrases.push({
+      zh: state.currentHelp.zh_understood || el('help-text').value.trim() || '中文求助表达',
+      keywords: state.currentHelp.level1_keywords || '',
+      starter: state.currentHelp.level2_starter || '',
+      easySentence: state.currentHelp.level3_easy || '',
+      nativeUpgrade: state.currentHelp.level3_native || '',
+      topicTitle: state.topic ? state.topic.title : '口语练习',
+      helpLevelUsed: state.currentHelpLevel,
+      status: 'guided',
+      createdAt: Date.now()
+    });
+    saveData(data);
+    renderQueueAndMetrics();
+    el('save-phrase-btn').disabled = true;
+    el('save-phrase-btn').textContent = '已存入待复测清单';
+  });
+
+  el('finish-round-btn').addEventListener('click', finishRoundAndReview);
+
+  el('retry-rec-btn').addEventListener('click', () => {
+    if (state.recorder && state.activeMode === 'retry') stopRecording(false);
+    else startRecording('retry');
+  });
+
+  el('practice-retest-btn').addEventListener('click', () => {
+    unlockSpeech();
+    const q = el('retest-question').textContent.trim();
+    if (q) resetRound({ part: state.part, topic: state.topic, customQuestion: q });
+  });
+
+  el('new-round-btn').addEventListener('click', () => {
+    unlockSpeech();
+    el('start-btn').click();
+  });
+
+  el('clear-stats-btn').addEventListener('click', () => {
+    if (!confirm('确定要清空本机浏览器保存的待复测表达和统计指标吗？')) return;
+    localStorage.removeItem(DATA_STORAGE);
+    renderQueueAndMetrics();
+  });
+
+  if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
+    window.speechSynthesis.addEventListener('voiceschanged', () => {});
+  }
+
+  refreshKeyUi();
+  populateTopics();
+  renderQueueAndMetrics();
+})();
