@@ -182,12 +182,16 @@
     const model = getModel();
     const aiStudioUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`;
+    const generationConfig = {
+      temperature,
+      responseMimeType: 'application/json'
+    };
+    if (model === 'gemini-2.5-flash') {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
     const body = {
       contents: [{ role: 'user', parts }],
-      generationConfig: {
-        temperature,
-        responseMimeType: 'application/json'
-      }
+      generationConfig
     };
     if (systemInstruction) {
       body.systemInstruction = { parts: [{ text: systemInstruction }] };
@@ -202,11 +206,16 @@
     };
 
     let res = await fetchWithTimeout(aiStudioUrl, reqOptions, timeoutMs);
-    if (!res.ok && key.startsWith('AQ.') && [400, 401, 403, 404].includes(res.status)) {
-      res = await fetchWithTimeout(vertexUrl, reqOptions, timeoutMs);
+    let data = await res.json().catch(() => ({}));
+    if (!res.ok && key.startsWith('AQ.') && res.status === 401) {
+      const fallbackRes = await fetchWithTimeout(vertexUrl, reqOptions, timeoutMs);
+      const fallbackData = await fallbackRes.json().catch(() => ({}));
+      if (fallbackRes.ok) {
+        res = fallbackRes;
+        data = fallbackData;
+      }
     }
 
-    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = data?.error?.message || `HTTP ${res.status}`;
       if (res.status === 400 || res.status === 401 || res.status === 403) {
