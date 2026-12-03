@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
   <title>雅思口语 · AI 语音考官</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=6"></script>
+  <script defer src="app.js?v=7"></script>
 </head>
 <body>
   <header class="wrap brand">
@@ -78,6 +78,29 @@
         <button id="start-btn" class="primary" type="button">开始语音练习</button>
       </div>
       <p id="setup-status" class="sub" role="status"></p>
+
+      <details id="topic-import-panel" class="reference top-gap">
+        <summary class="panel-summary">
+          <span>题库管理（导入剑雅真题 JSON）</span>
+          <span id="custom-topic-badge" class="badge">内置题库</span>
+        </summary>
+        <div class="panel-body">
+          <p class="sub">支持批量导入剑雅口语题库（会与内置话题合并并存在本机 `localStorage`）。可先下载标准模板交给其他 AI 整理真题后一键导入。</p>
+          <div class="row">
+            <button id="import-topic-file-btn" class="primary" type="button">导入 JSON 文件</button>
+            <button id="download-template-btn" type="button">下载标准模板 (.json)</button>
+            <button id="clear-topics-btn" type="button">清空自定义题库</button>
+            <input id="topic-file-input" type="file" accept=".json,application/json" hidden>
+          </div>
+          <label for="topic-json-input">或直接粘贴题库 JSON
+            <textarea id="topic-json-input" rows="3" placeholder='{"part1":[{"id":"c18t1-p1","title":"C18T1 · Work & Study","source":"C18T1","questions":["..."]}],"part2":[],"part3":[]}'></textarea>
+          </label>
+          <div class="row">
+            <button id="import-topic-text-btn" type="button">粘贴并导入</button>
+          </div>
+          <p id="topic-import-status" class="sub" role="status"></p>
+        </div>
+      </details>
     </section>
 
     <section id="session-card" class="card session-card" hidden aria-label="口语对话区">
@@ -155,37 +178,53 @@
           <button id="record-btn" class="primary big-btn" type="button">开始回答</button>
           <button id="cancel-rec-btn" type="button" hidden>重录</button>
           <button id="open-help-btn" type="button">用中文求助</button>
-          <button id="finish-round-btn" type="button" disabled>结束本轮并点评</button>
+          <button id="finish-round-btn" type="button" disabled>结束本轮并复盘</button>
         </div>
         <p id="session-status" class="sub" role="status"></p>
       </div>
     </section>
 
-    <section id="review-card" class="card" hidden aria-label="本轮单点反馈">
+    <section id="review-card" class="card" hidden aria-label="本轮复盘与提升闭环">
       <div class="session-head">
-        <strong>本轮点评（每次只改 1 处）</strong>
+        <strong>本轮复盘与提升闭环</strong>
         <button id="new-round-btn" type="button">再练一轮新题</button>
       </div>
-      <div id="review-body" class="review-body"></div>
 
-      <div id="retry-box" class="retry-box" hidden>
-        <p class="sub"><strong>针对这处重说一遍（10–20 秒）：</strong>试着把上面的改法直接说进原句里。</p>
-        <div class="row top-gap-sm">
-          <button id="retry-rec-btn" class="primary" type="button">录制重说</button>
-          <span id="retry-status" class="sub"></span>
-        </div>
-        <div id="retry-audio-wrap" class="top-gap-sm" hidden>
-          <audio id="retry-audio" controls></audio>
-          <p id="retry-transcript" class="sub"></p>
+      <div class="tabs top-gap" role="tablist" aria-label="轮末三步闭环">
+        <button id="step-recap-btn" class="tab-btn active" type="button" role="tab" aria-selected="true">1. 本次复盘</button>
+        <button id="step-drill-btn" class="tab-btn" type="button" role="tab" aria-selected="false">2. 针对性提升</button>
+        <button id="step-retest-btn" class="tab-btn" type="button" role="tab" aria-selected="false">3. 脱稿复测</button>
+      </div>
+
+      <div id="step-recap" class="tab-panel top-gap">
+        <div id="recap-summary" class="review-body"></div>
+        <div id="improvement-pager" class="pager-box top-gap" hidden>
+          <div class="row space-between">
+            <strong>逐条查看可改处（<span id="imp-counter">1 / 1</span>）</strong>
+            <div class="row">
+              <button id="imp-prev-btn" type="button">上一处</button>
+              <button id="imp-next-btn" type="button">下一处</button>
+            </div>
+          </div>
+          <div id="imp-card" class="top-gap-sm"></div>
+          <div class="row top-gap">
+            <button id="imp-save-btn" type="button">存为待复测表达</button>
+            <button id="goto-drill-btn" class="primary" type="button">第 2 步：去逐条重说提升</button>
+          </div>
         </div>
       </div>
 
-      <div id="retest-box" class="retest-box" hidden>
-        <p class="sub"><strong>换一道相近题马上试一次：</strong></p>
-        <p id="retest-question" class="question-text top-gap-sm"></p>
-        <div class="row top-gap-sm">
-          <button id="practice-retest-btn" class="primary" type="button">直接用这题开练</button>
+      <div id="step-drill" class="tab-panel top-gap" hidden>
+        <div class="row space-between">
+          <p id="drill-progress" class="sub" style="margin:0;">逐条重说以下改法，由考官实时核对是否过关。</p>
+          <button id="goto-retest-btn" class="primary" type="button">第 3 步：脱稿复测</button>
         </div>
+        <div id="drill-list" class="drill-list top-gap"></div>
+      </div>
+
+      <div id="step-retest" class="tab-panel top-gap" hidden>
+        <p class="sub" style="margin-top:0;">把刚才提升的表达和思路带入下面没见过的新角度问题，脱稿再练一次：</p>
+        <div id="retest-list" class="retest-list top-gap"></div>
       </div>
     </section>
 

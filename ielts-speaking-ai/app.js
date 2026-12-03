@@ -5,6 +5,7 @@
   const KEY_STORAGE = 'ielts_speaking_gemini_key';
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
   const DATA_STORAGE = 'ielts_speaking_ai_data_v1';
+  const CUSTOM_TOPICS_STORAGE = 'ielts_speaking_custom_topics_v1';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
   const MAX_SESSIONS = 15;
@@ -23,7 +24,8 @@
     helpLevelSumInRound: 0,
     currentHelp: null,
     currentHelpLevel: 1,
-    activeMode: null, // 'answer' | 'help' | 'retry'
+    activeMode: null, // 'answer' | 'help' | 'drill'
+    activeDrillIdx: -1,
     recorder: null,
     mediaStream: null,
     chunks: [],
@@ -35,8 +37,11 @@
     objectUrls: [],
     historyObjectUrls: [],
     reviewData: null,
+    impIndex: 0,
+    drillStates: {},
     roundSaved: false,
-    activeTab: 'phrases'
+    activeTab: 'phrases',
+    activeStep: 'recap'
   };
 
   // IndexedDB helpers for local audio persistence
@@ -155,6 +160,165 @@
     } catch (e) {}
   }
 
+  // Custom imported Cambridge / IELTS topics
+  function loadCustomTopics() {
+    const empty = { part1: [], part2: [], part3: [] };
+    try {
+      const raw = localStorage.getItem(CUSTOM_TOPICS_STORAGE);
+      if (!raw) return empty;
+      const parsed = JSON.parse(raw);
+      return {
+        part1: Array.isArray(parsed?.part1) ? parsed.part1 : [],
+        part2: Array.isArray(parsed?.part2) ? parsed.part2 : [],
+        part3: Array.isArray(parsed?.part3) ? parsed.part3 : []
+      };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  function saveCustomTopics(topicsObj) {
+    try {
+      localStorage.setItem(CUSTOM_TOPICS_STORAGE, JSON.stringify(topicsObj));
+    } catch (e) {}
+  }
+
+  function getMergedTopics(part) {
+    const builtin = (window.SPEAKING_TOPICS && window.SPEAKING_TOPICS[part]) || [];
+    const custom = (loadCustomTopics()[part] || []).map(item => ({ ...item, _isCustom: true }));
+    return [...custom, ...builtin];
+  }
+
+  function updateCustomTopicsBadge() {
+    const custom = loadCustomTopics();
+    const total = custom.part1.length + custom.part2.length + custom.part3.length;
+    const badge = el('custom-topic-badge');
+    if (total > 0) {
+      badge.textContent = `已导入 ${total} 组真题`;
+      badge.className = 'badge ok';
+    } else {
+      badge.textContent = '内置题库';
+      badge.className = 'badge';
+    }
+  }
+
+  function normalizeImportedTopics(rawObj) {
+    if (!rawObj || typeof rawObj !== 'object') {
+      throw new Error('JSON 根结构必须是对象（包含 part1 / part2 / part3 数组）。');
+    }
+    const existing = loadCustomTopics();
+    let added = 0;
+
+    const mergeList = (partKey, validator) => {
+      const arr = Array.isArray(rawObj[partKey]) ? rawObj[partKey] : [];
+      const map = new Map(existing[partKey].map(item => [item.id, item]));
+      for (const raw of arr) {
+        const clean = validator(raw);
+        if (!clean) continue;
+        map.set(clean.id, clean);
+        added += 1;
+      }
+      existing[partKey] = [...map.values()];
+    };
+
+    mergeList('part1', item => {
+      if (!item || !item.title || !Array.isArray(item.questions) || !item.questions.length) return null;
+      const qs = item.questions.map(q => String(q || '').trim()).filter(Boolean);
+      if (!qs.length) return null;
+      const id = String(item.id || `custom-p1-${item.title}`).trim();
+      const source = String(item.source || '导入').trim();
+      const title = item.title.includes(source) ? String(item.title).trim() : `[${source}] ${String(item.title).trim()}`;
+      return { id, title, source, questions: qs };
+    });
+
+    mergeList('part2', item => {
+      if (!item || !item.title || !item.cue) return null;
+      const id = String(item.id || `custom-p2-${item.title}`).trim();
+      const source = String(item.source || '导入').trim();
+      const title = item.title.includes(source) ? String(item.title).trim() : `[${source}] ${String(item.title).trim()}`;
+      const bullets = Array.isArray(item.bullets) ? item.bullets.map(b => String(b || '').trim()).filter(Boolean) : [];
+      return {
+        id,
+        title,
+        source,
+        cue: String(item.cue).trim(),
+        bullets,
+        followUp: String(item.followUp || '').trim()
+      };
+    });
+
+    mergeList('part3', item => {
+      if (!item || !item.title || !Array.isArray(item.questions) || !item.questions.length) return null;
+      const qs = item.questions.map(q => String(q || '').trim()).filter(Boolean);
+      if (!qs.length) return null;
+      const id = String(item.id || `custom-p3-${item.title}`).trim();
+      const source = String(item.source || '导入').trim();
+      const title = item.title.includes(source) ? String(item.title).trim() : `[${source}] ${String(item.title).trim()}`;
+      return { id, title, source, questions: qs };
+    });
+
+    if (added === 0) {
+      throw new Error('没有识别到有效题目，请按标准模板格式提供 part1 / part2 / part3。');
+    }
+    saveCustomTopics(existing);
+    updateCustomTopicsBadge();
+    populateTopics();
+    return added;
+  }
+
+  function downloadTopicsTemplate() {
+    const template = {
+      part1: [
+        {
+          id: 'c18t1-p1-home',
+          source: 'C18T1',
+          title: 'Accommodation（住宿）',
+          questions: [
+            'Do you live in a house or an apartment?',
+            'What is your favourite room in your home?',
+            'Would you like to move to a different home in the future?'
+          ]
+        }
+      ],
+      part2: [
+        {
+          id: 'c18t1-p2-science',
+          source: 'C18T1',
+          title: 'A science subject you are interested in',
+          cue: 'Describe an area of science (biology, robotics, etc.) that you are interested in and would like to learn more about.',
+          bullets: [
+            'which area it is',
+            'when and where you came to know this area',
+            'how you get information about this area',
+            'and explain why you are interested in this area.'
+          ],
+          followUp: 'Do you think science should be compulsory for all school students?'
+        }
+      ],
+      part3: [
+        {
+          id: 'c18t1-p3-science',
+          source: 'C18T1',
+          title: 'Science & Society',
+          questions: [
+            'Why do some children lose interest in science as they grow older?',
+            'How can museums or media make scientific topics easier to understand?',
+            'Should governments spend more public money on basic research?'
+          ]
+        }
+      ]
+    };
+    const blob = new Blob([JSON.stringify(template, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'ielts-speaking-topics-template.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function getApiKey() {
     return (sessionStorage.getItem(KEY_STORAGE) || '').trim();
   }
@@ -187,7 +351,7 @@
   function populateTopics() {
     const part = el('part-select').value;
     state.part = part;
-    const list = (window.SPEAKING_TOPICS && window.SPEAKING_TOPICS[part]) || [];
+    const list = getMergedTopics(part);
     el('topic-select').replaceChildren(...list.map(t => new Option(t.title, t.id)));
   }
 
@@ -397,6 +561,7 @@
   }
 
   function appendCandidateTurn({ audioUrl, audioKey, durationSec, transcript, unclearCount }) {
+    const candIdx = state.turns.filter(t => t.role === 'candidate').length + 1;
     state.turns.push({ role: 'candidate', durationSec, transcript, unclearCount, audioUrl, audioKey });
     updateTurnBadge();
 
@@ -406,7 +571,7 @@
     const meta = document.createElement('div');
     meta.className = 'turn-meta';
     const left = document.createElement('span');
-    left.textContent = `你的回答（逐字转写 · ${durationSec.toFixed(1)} 秒）`;
+    left.textContent = `第 ${candIdx} 答（逐字转写 · ${durationSec.toFixed(1)} 秒）`;
     const right = document.createElement('span');
     right.textContent = unclearCount > 0 ? `含 ${unclearCount} 处听不清` : '语音清晰';
     meta.append(left, right);
@@ -513,6 +678,8 @@
     state.helpLevelSumInRound = 0;
     state.currentHelp = null;
     state.reviewData = null;
+    state.impIndex = 0;
+    state.drillStates = {};
     state.roundSaved = false;
 
     state.part = part;
@@ -525,13 +692,12 @@
     el('help-text').value = '';
     el('help-status').textContent = '';
     el('review-card').hidden = true;
-    el('retry-box').hidden = true;
-    el('retry-audio-wrap').hidden = true;
-    el('retest-box').hidden = true;
+    el('improvement-pager').hidden = true;
+    switchReviewStep('recap');
 
     const partLabel = part === 'part1' ? 'Part 1' : part === 'part2' ? 'Part 2' : 'Part 3';
     el('session-badge').textContent = partLabel;
-    el('session-topic').textContent = customQuestion ? '相近题复测' : (topic ? topic.title : '');
+    el('session-topic').textContent = customQuestion ? '脱稿复测' : (topic ? topic.title : '');
     el('p2-timer').hidden = part !== 'part2';
     updateTurnBadge();
 
@@ -554,7 +720,7 @@
     el('session-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function startRecording(mode) {
+  async function startRecording(mode, drillIdx = -1) {
     if (state.busy || state.recorder) return;
     if (!getApiKey()) {
       el('key-panel').open = true;
@@ -575,6 +741,7 @@
       state.recorder = recorder;
       state.chunks = [];
       state.activeMode = mode;
+      state.activeDrillIdx = drillIdx;
       state.recStartMs = Date.now();
 
       recorder.ondataavailable = e => {
@@ -582,21 +749,23 @@
       };
       recorder.onstop = async () => {
         const finishedMode = state.activeMode;
+        const finishedDrillIdx = state.activeDrillIdx;
         const durationSec = Math.max(0.5, (Date.now() - state.recStartMs) / 1000);
         const actualType = (recorder.mimeType || mimeType || 'audio/mp4').split(';')[0];
         const blob = new Blob(state.chunks, { type: actualType });
         state.activeMode = null;
+        state.activeDrillIdx = -1;
         releaseMic();
         resetRecordingButtons();
 
         if (!blob.size || finishedMode === 'cancelled') return;
         if (finishedMode === 'answer') await handleCandidateAudio(blob, actualType, durationSec);
         else if (finishedMode === 'help') await handleHelpAudio(blob, actualType);
-        else if (finishedMode === 'retry') await handleRetryAudio(blob, actualType, durationSec);
+        else if (finishedMode === 'drill') await handleDrillAudio(blob, actualType, durationSec, finishedDrillIdx);
       };
 
       recorder.start();
-      updateRecordingButtons(mode);
+      updateRecordingButtons(mode, drillIdx);
     } catch (err) {
       releaseMic();
       resetRecordingButtons();
@@ -604,7 +773,7 @@
     }
   }
 
-  function updateRecordingButtons(mode) {
+  function updateRecordingButtons(mode, drillIdx = -1) {
     if (mode === 'answer') {
       el('record-btn').textContent = '我说完了（00:00）';
       el('record-btn').classList.add('recording');
@@ -620,10 +789,14 @@
       el('help-rec-btn').textContent = '停止并发送中文';
       el('help-rec-btn').classList.add('recording');
       el('help-status').textContent = '正在录你的中文求助…';
-    } else if (mode === 'retry') {
-      el('retry-rec-btn').textContent = '停止重说';
-      el('retry-rec-btn').classList.add('recording');
-      el('retry-status').textContent = '正在录制重说…';
+    } else if (mode === 'drill' && drillIdx >= 0) {
+      const btn = document.querySelector(`[data-drill-rec="${drillIdx}"]`);
+      if (btn) {
+        btn.textContent = '停止并提交核对';
+        btn.classList.add('recording');
+      }
+      const statusEl = document.querySelector(`[data-drill-status="${drillIdx}"]`);
+      if (statusEl) statusEl.textContent = '正在录制这处的改进版…';
     }
   }
 
@@ -633,10 +806,12 @@
     el('cancel-rec-btn').hidden = true;
     el('help-rec-btn').textContent = '录一句中文';
     el('help-rec-btn').classList.remove('recording');
-    el('retry-rec-btn').textContent = '录制重说';
-    el('retry-rec-btn').classList.remove('recording');
     el('open-help-btn').disabled = state.busy;
     el('finish-round-btn').disabled = state.busy || !state.turns.some(t => t.role === 'candidate');
+    document.querySelectorAll('[data-drill-rec]').forEach(btn => {
+      btn.textContent = '重说这处';
+      btn.classList.remove('recording');
+    });
   }
 
   function stopRecording(cancel = false) {
@@ -724,8 +899,8 @@
 
       const newCount = state.turns.filter(t => t.role === 'candidate').length;
       const doneMsg = newCount >= 4 && state.part !== 'part2'
-        ? '已答满 4 轮，建议点「结束本轮并点评」看看综合反馈（也可继续追问）。'
-        : '可以点击「开始回答」继续作答，或随时点「结束本轮并点评」。';
+        ? '已答满 4 轮，建议点「结束本轮并复盘」进入完整复盘与提升闭环。'
+        : '可以点击「开始回答」继续作答，或随时点「结束本轮并复盘」。';
       setBusy(false, doneMsg);
     } catch (err) {
       setBusy(false, err.message || '处理录音失败，请检查 Key 或网络后重试。');
@@ -810,39 +985,46 @@
     }
     data.profile.facts = facts.slice(-MAX_FACTS);
 
-    let patternCount = 0;
-    const ep = review.error_pattern;
-    if (ep && (ep.label || ep.key)) {
+    const patternCounts = {};
+    const patternsList = Array.isArray(review.error_patterns)
+      ? review.error_patterns
+      : (review.error_pattern ? [review.error_pattern] : []);
+    const stored = data.profile.errorPatterns || [];
+
+    for (const ep of patternsList) {
+      if (!ep || (!ep.label && !ep.key)) continue;
       const key = String(ep.key || ep.label).trim().toLowerCase();
       const label = String(ep.label || ep.key).trim();
-      const example = String(ep.example || review.original_excerpt || '').trim();
-      const patterns = data.profile.errorPatterns || [];
-      const existing = patterns.find(p => p.key === key || p.label === label);
+      const example = String(ep.example || '').trim();
+      const existing = stored.find(p => p.key === key || p.label === label);
       if (existing) {
         existing.count = (Number(existing.count) || 1) + 1;
         existing.lastSeen = Date.now();
         if (example) existing.example = example;
-        patternCount = existing.count;
+        patternCounts[key] = existing.count;
       } else {
-        patterns.push({ key, label, example, count: 1, lastSeen: Date.now() });
-        patternCount = 1;
+        stored.push({ key, label, example, count: 1, lastSeen: Date.now() });
+        patternCounts[key] = 1;
       }
-      patterns.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
-      data.profile.errorPatterns = patterns.slice(0, MAX_PATTERNS);
     }
-    return patternCount;
+    stored.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
+    data.profile.errorPatterns = stored.slice(0, MAX_PATTERNS);
+    return patternCounts;
   }
 
   async function finishRoundAndReview() {
     const candidateTurns = state.turns.filter(t => t.role === 'candidate');
     if (!candidateTurns.length) return;
-    setBusy(true, '正在生成本轮单点反馈与学习画像更新…');
+    setBusy(true, '正在生成本轮完整复盘、多处改动清单与提升训练…');
     try {
       const data = loadData();
+      let candSeq = 0;
       const dialogue = state.turns
-        .map((t, idx) => t.role === 'examiner'
-          ? `[Examiner] ${t.text}`
-          : `[Candidate #${idx + 1}, ${t.durationSec.toFixed(1)}s] ${t.transcript}`)
+        .map(t => {
+          if (t.role === 'examiner') return `[Examiner] ${t.text}`;
+          candSeq += 1;
+          return `[Candidate Answer #${candSeq}, ${t.durationSec.toFixed(1)}s] ${t.transcript}`;
+        })
         .join('\n');
 
       const existingFacts = (data.profile.facts || []).join('；');
@@ -855,28 +1037,41 @@
         `Dialogue:\n${dialogue}`,
         existingFacts ? `Already known personal facts (do NOT repeat these in new_facts): ${existingFacts}` : '',
         existingPatterns ? `Existing error pattern keys (reuse a matching key if the same mistake category happens again): ${existingPatterns}` : '',
-        'Return ONLY a JSON object for focused coaching (NO numeric band scores here):',
-        '- "answered_directly": {"ok": boolean, "note": short Chinese note checking whether the candidate directly answered every examiner question rather than drifting off-topic}.',
+        'Return ONLY a JSON object for structured end-of-round recap & targeted drills (NO numeric band scores):',
+        '- "round_summary": 1-2 sentences in Chinese summarizing overall performance in this round.',
+        '- "strength": 1 specific good thing the candidate already did well (based on verbatim evidence).',
+        '- "answered_directly": {"ok": boolean, "note": concise Chinese check of whether every answer directly addressed the examiner question instead of drifting off-topic}.',
         '- "clarity_summary": brief Chinese note on speech clarity based objectively on [unclear] markers or hesitations.',
-        '- "focus_point_title": short Chinese title for the SINGLE most impactful point to fix.',
-        '- "original_excerpt": exact verbatim quote from candidate turns showing that issue.',
-        '- "issue_reason": 1-2 sentences in Chinese explaining objectively why improving this helps communication.',
-        '- "improved_sentence": one natural spoken English revision the candidate can immediately say aloud.',
-        '- "error_pattern": {"key": short snake_case English key like "be_plus_verb" or "verb_do_not_collocation", "label": concise Chinese error label, "example": short verbatim error excerpt}.',
-        '- "new_facts": array of 0-2 very short Chinese personal facts about the candidate worth remembering for future sessions (empty [] if nothing new).',
-        '- "retest_question": one fresh, slightly rephrased IELTS speaking question on a similar theme to test independent production right away.'
+        `- "improvements": array of 2 to 4 concrete, high-value improvements covering different answers from this round (currently ${candidateTurns.length} candidate answers). Each item MUST be an object:`,
+        '  {"turn_index": integer (1-based candidate answer number), "category": short Chinese tag like "语法搭配" / "正面审题" / "地道词汇" / "细节精简", "pattern_key": short snake_case key matching error_patterns if applicable, "original_excerpt": exact verbatim quote from that answer, "issue_reason": 1-2 concise Chinese sentences explaining the issue, "improved_sentence": natural Band 6.5 spoken sentence they can easily say aloud, "native_upgrade": optional Band 7.5 more idiomatic alternative, "zh_meaning": concise Chinese meaning of the improved expression}.',
+        '- "error_patterns": array of 1 to 3 distinct error patterns observed in this round: {"key": snake_case key, "label": concise Chinese label, "example": short verbatim excerpt}.',
+        '- "new_facts": array of 0-2 very short Chinese personal facts about the candidate worth remembering (empty [] if nothing new).',
+        '- "retest_questions": array of 2 fresh IELTS speaking questions on related angles so the candidate can test speaking independently without hints.'
       ].filter(Boolean).join('\n\n');
 
       const review = await callGemini({
-        systemInstruction: 'You are an encouraging, concise IELTS speaking coach. Focus strictly on ONE most valuable improvement based on verbatim evidence. Never invent errors not present in the transcript.',
+        systemInstruction: 'You are a meticulous, encouraging IELTS speaking coach. Give thorough multi-point diagnostics organized cleanly item by item so the student can inspect one change at a time and drill each improvement aloud. Never invent errors absent from verbatim transcripts.',
         parts: [{ text: prompt }],
         temperature: 0.35
       });
 
-      const patternCount = mergeProfileUpdates(data, review);
-      review._patternCount = patternCount;
+      const patternCounts = mergeProfileUpdates(data, review);
+      review._patternCounts = patternCounts;
+      if (!Array.isArray(review.improvements) || !review.improvements.length) {
+        review.improvements = [{
+          turn_index: 1,
+          category: '核心优化',
+          original_excerpt: candidateTurns[0].transcript,
+          issue_reason: review.clarity_summary || '可以把句子结构说得更紧扣问题、更精简自然。',
+          improved_sentence: 'Actually, I usually eat near my dorm because it saves me a lot of time.',
+          native_upgrade: '',
+          zh_meaning: '表达习惯与原因'
+        }];
+      }
       state.reviewData = review;
-      renderReviewCard(review);
+      state.impIndex = 0;
+      state.drillStates = {};
+      renderReviewSection(review, candidateTurns);
 
       if (!state.roundSaved) {
         const totalDur = candidateTurns.reduce((acc, t) => acc + t.durationSec, 0);
@@ -892,7 +1087,7 @@
           id: `ses_${Date.now()}`,
           createdAt: Date.now(),
           part: state.part,
-          topicTitle: state.topic ? state.topic.title : '相近题复测',
+          topicTitle: state.topic ? state.topic.title : '脱稿复测',
           turns: state.turns.map(t => ({
             role: t.role,
             text: t.text || '',
@@ -911,17 +1106,29 @@
       pruneAudioBlobs();
       renderMemoryHub();
 
-      setBusy(false, '本轮点评与学习画像已保存，建议先针对这 1 处重说一遍。');
+      setBusy(false, '复盘已生成！按上面三步「复盘 → 重说提升 → 脱稿复测」走完本轮。');
     } catch (err) {
-      setBusy(false, err.message || '生成点评失败，请重试。');
+      setBusy(false, err.message || '生成复盘失败，请重试。');
     }
   }
 
-  function renderReviewCard(review) {
-    const body = el('review-body');
-    body.replaceChildren();
+  function switchReviewStep(step) {
+    state.activeStep = step;
+    for (const name of ['recap', 'drill', 'retest']) {
+      const active = name === step;
+      el(`step-${name}`).hidden = !active;
+      const btn = el(`step-${name}-btn`);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+  }
 
-    const makeBlock = (title, contentText, { withSpeakBtn = false, tone = '' } = {}) => {
+  function renderReviewSection(review, candidateTurns = []) {
+    // Step 1: Recap summary + paged improvements
+    const summaryEl = el('recap-summary');
+    summaryEl.replaceChildren();
+
+    const makeBlock = (title, contentText, tone = '') => {
       const div = document.createElement('div');
       div.className = 'review-item' + (tone ? ' ' + tone : '');
       const strong = document.createElement('strong');
@@ -929,61 +1136,271 @@
       const p = document.createElement('p');
       p.textContent = contentText || '—';
       div.append(strong, p);
-      if (withSpeakBtn && contentText) {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'top-gap-sm';
-        btn.textContent = '朗读示范';
-        btn.addEventListener('click', () => speakEnglish(contentText, true));
-        div.appendChild(btn);
-      }
       return div;
     };
 
+    const totalDur = candidateTurns.reduce((s, t) => s + t.durationSec, 0);
+    const avgDur = candidateTurns.length ? (totalDur / candidateTurns.length).toFixed(1) : '0';
     const directOk = review.answered_directly?.ok !== false;
-    const directText = review.answered_directly?.note || (directOk ? '已正面回应考官问题。' : '部分回答偏离了问题的核心焦点。');
-    const countNote = review._patternCount > 1 && review.error_pattern?.label
-      ? `\n（错因提醒：「${review.error_pattern.label}」已累计出现 ${review._patternCount} 次）`
-      : '';
+    const directText = review.answered_directly?.note || (directOk ? '已正面回应问题。' : '部分回答偏离了问题的核心焦点。');
 
-    body.append(
-      makeBlock(directOk ? '是否正面回答问题：是' : '是否正面回答问题：有偏题', directText, { tone: directOk ? '' : 'warn-box' }),
-      makeBlock('客观可懂度检查', review.clarity_summary),
-      makeBlock(`本次只改这 1 处：${review.focus_point_title || '核心改法'}`,
-        `原话：${review.original_excerpt || '（见上方转写）'}\n建议原因：${review.issue_reason || ''}${countNote}`, { tone: 'highlight' }),
-      makeBlock('顺口改法示范（可直接跟读重说）', review.improved_sentence, { withSpeakBtn: true })
+    summaryEl.append(
+      makeBlock(`本轮总评（${candidateTurns.length} 答 · 平均 ${avgDur}s/答）`,
+        `${review.round_summary || ''}${review.strength ? `\n亮点：${review.strength}` : ''}`, 'highlight'),
+      makeBlock(directOk ? '是否正面回答问题：是' : '是否正面回答问题：有偏题', directText, directOk ? 'ok-box' : 'warn-box'),
+      makeBlock('客观可懂度检查', review.clarity_summary)
     );
 
-    el('retry-box').hidden = false;
-    if (review.retest_question) {
-      el('retest-question').textContent = review.retest_question;
-      el('retest-box').hidden = false;
-    }
+    renderImprovementPager();
+    renderDrillList();
+    renderRetestList();
+
+    switchReviewStep('recap');
     el('review-card').hidden = false;
     el('review-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  async function handleRetryAudio(blob, mimeType, durationSec) {
+  function renderImprovementPager() {
+    const imps = state.reviewData?.improvements || [];
+    if (!imps.length) {
+      el('improvement-pager').hidden = true;
+      return;
+    }
+    el('improvement-pager').hidden = false;
+    const idx = Math.max(0, Math.min(state.impIndex, imps.length - 1));
+    state.impIndex = idx;
+    const item = imps[idx];
+
+    el('imp-counter').textContent = `${idx + 1} / ${imps.length}`;
+    el('imp-prev-btn').disabled = idx === 0;
+    el('imp-next-btn').disabled = idx === imps.length - 1;
+
+    const card = el('imp-card');
+    card.className = 'imp-detail';
+    card.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'row space-between';
+    const leftBadge = document.createElement('span');
+    leftBadge.className = 'badge accent';
+    leftBadge.textContent = `第 ${item.turn_index || 1} 答 · ${item.category || '改进点'}`;
+    head.appendChild(leftBadge);
+
+    const pKey = String(item.pattern_key || '').trim().toLowerCase();
+    const repeatCount = pKey && state.reviewData?._patternCounts?.[pKey];
+    if (repeatCount > 1) {
+      const warnBadge = document.createElement('span');
+      warnBadge.className = 'badge warn-badge';
+      warnBadge.textContent = `同类错因已累计 ${repeatCount} 次`;
+      head.appendChild(warnBadge);
+    }
+
+    const quote = document.createElement('p');
+    quote.className = 'imp-quote';
+    quote.textContent = `原话：${item.original_excerpt || '（见上方转写）'}`;
+
+    const reason = document.createElement('p');
+    reason.style.margin = '0';
+    reason.textContent = `为什么改：${item.issue_reason || ''}`;
+
+    const betterRow = document.createElement('div');
+    betterRow.className = 'row space-between';
+    const better = document.createElement('p');
+    better.className = 'imp-better';
+    better.style.flex = '1 1 240px';
+    better.textContent = `顺口改法：${item.improved_sentence || ''}`;
+    const speakBtn = document.createElement('button');
+    speakBtn.type = 'button';
+    speakBtn.textContent = '朗读示范';
+    speakBtn.addEventListener('click', () => speakEnglish(item.improved_sentence, true));
+    betterRow.append(better, speakBtn);
+
+    card.append(head, quote, reason, betterRow);
+
+    if (item.native_upgrade) {
+      const upRow = document.createElement('div');
+      upRow.className = 'row space-between';
+      const upTxt = document.createElement('p');
+      upTxt.className = 'sub';
+      upTxt.style.margin = '0';
+      upTxt.style.flex = '1 1 240px';
+      upTxt.textContent = `地道升级：${item.native_upgrade}`;
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.textContent = '朗读升级版';
+      upBtn.addEventListener('click', () => speakEnglish(item.native_upgrade, true));
+      upRow.append(upTxt, upBtn);
+      card.appendChild(upRow);
+    }
+
+    const saveBtn = el('imp-save-btn');
+    saveBtn.disabled = Boolean(item._saved);
+    saveBtn.textContent = item._saved ? '已存入待复测表达' : '存为待复测表达';
+  }
+
+  function updateDrillProgressLabel() {
+    const imps = state.reviewData?.improvements || [];
+    const passed = imps.filter((_, i) => state.drillStates[i]?.passed).length;
+    el('drill-progress').textContent = `本轮提升进度：已完成 ${passed} / ${imps.length} 处重说打卡`;
+    el('step-drill-btn').textContent = `2. 针对性提升 (${passed}/${imps.length})`;
+  }
+
+  function renderDrillList() {
+    const imps = state.reviewData?.improvements || [];
+    const list = el('drill-list');
+    list.replaceChildren();
+
+    imps.forEach((item, idx) => {
+      const dState = state.drillStates[idx] || {};
+      const card = document.createElement('div');
+      card.className = 'drill-card' + (dState.passed ? ' passed' : '');
+
+      const head = document.createElement('div');
+      head.className = 'row space-between';
+      const title = document.createElement('strong');
+      title.textContent = `提升 ${idx + 1}（第 ${item.turn_index || 1} 答 · ${item.category || '表达改进'}）`;
+      const badge = document.createElement('span');
+      badge.className = dState.passed ? 'badge ok' : 'badge';
+      badge.textContent = dState.passed ? '已过关 ✓' : '待重说';
+      head.append(title, badge);
+
+      const targetP = document.createElement('p');
+      targetP.className = 'imp-better';
+      targetP.textContent = `目标改法：${item.improved_sentence || ''}`;
+
+      const btns = document.createElement('div');
+      btns.className = 'row';
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.textContent = '先听示范';
+      speakBtn.addEventListener('click', () => speakEnglish(item.improved_sentence, true));
+
+      const recBtn = document.createElement('button');
+      recBtn.type = 'button';
+      recBtn.className = 'primary';
+      recBtn.dataset.drillRec = String(idx);
+      recBtn.textContent = dState.passed ? '再录一次' : '重说这处';
+      recBtn.addEventListener('click', () => {
+        if (state.recorder && state.activeMode === 'drill') stopRecording(false);
+        else startRecording('drill', idx);
+      });
+      btns.append(speakBtn, recBtn);
+
+      const status = document.createElement('p');
+      status.className = 'sub';
+      status.dataset.drillStatus = String(idx);
+      status.textContent = dState.feedback
+        ? `${dState.feedback}${dState.transcript ? `（转写：${dState.transcript}）` : ''}`
+        : `对应原话：${item.original_excerpt || ''}`;
+
+      card.append(head, targetP, btns, status);
+
+      if (dState.audioUrl) {
+        const audio = document.createElement('audio');
+        audio.controls = true;
+        audio.src = dState.audioUrl;
+        card.appendChild(audio);
+      }
+
+      list.appendChild(card);
+    });
+
+    updateDrillProgressLabel();
+  }
+
+  async function handleDrillAudio(blob, mimeType, durationSec, drillIdx) {
+    const imps = state.reviewData?.improvements || [];
+    const target = imps[drillIdx];
+    if (!target) return;
+
     const url = URL.createObjectURL(blob);
     state.objectUrls.push(url);
-    el('retry-audio').src = url;
-    el('retry-audio-wrap').hidden = false;
-    el('retry-status').textContent = `已录重说（${durationSec.toFixed(1)} 秒），正在核对转写…`;
+    const statusEl = document.querySelector(`[data-drill-status="${drillIdx}"]`);
+    if (statusEl) statusEl.textContent = `已录 ${durationSec.toFixed(1)} 秒，正在由考官核对是否改正…`;
+
     try {
       const base64 = await blobToBase64(blob);
+      const prompt = [
+        `Target improvement category: ${target.category}`,
+        `Original error excerpt: ${target.original_excerpt}`,
+        `Target improved sentence: ${target.improved_sentence}`,
+        target.native_upgrade ? `Alternative upgrade: ${target.native_upgrade}` : '',
+        'Listen to the candidate’s retry recording and return ONLY a JSON object:',
+        '- "transcript": STRICTLY VERBATIM transcription of their retry audio (preserve mistakes and [unclear] if any).',
+        '- "passed": boolean — true if they successfully fixed the target issue or conveyed the improved meaning clearly without repeating the old error (exact wording match is NOT required, natural paraphrase is fine).',
+        '- "feedback": 1 short encouraging Chinese sentence telling them either what they nailed, or specifically what still needs one quick tweak.'
+      ].filter(Boolean).join('\n\n');
+
       const res = await callGemini({
-        systemInstruction: 'Strict verbatim English transcriber. Do not fix candidate mistakes.',
+        systemInstruction: 'Strict verbatim transcriber and encouraging IELTS speaking drill coach.',
         parts: [
-          { text: 'Transcribe this retry recording verbatim as JSON {"transcript":"..."}.' },
+          { text: prompt },
           { inlineData: { mimeType, data: base64 } }
         ],
-        temperature: 0.1
+        temperature: 0.2
       });
-      el('retry-transcript').textContent = `重说逐字稿：${res.transcript || ''}`;
-      el('retry-status').textContent = '重说核对完成，可回放对比效果。';
+
+      state.drillStates[drillIdx] = {
+        audioUrl: url,
+        transcript: String(res.transcript || '').trim(),
+        passed: Boolean(res.passed),
+        feedback: String(res.feedback || '').trim()
+      };
+      renderDrillList();
     } catch (err) {
-      el('retry-status').textContent = '录音已保存可回放（转写核对跳过：' + err.message + '）';
+      state.drillStates[drillIdx] = {
+        audioUrl: url,
+        transcript: '',
+        passed: false,
+        feedback: `录音已保存可回放（核对失败：${err.message}）`
+      };
+      renderDrillList();
     }
+  }
+
+  function renderRetestList() {
+    const qs = Array.isArray(state.reviewData?.retest_questions) && state.reviewData.retest_questions.length
+      ? state.reviewData.retest_questions
+      : (state.reviewData?.retest_question ? [state.reviewData.retest_question] : []);
+    const list = el('retest-list');
+    list.replaceChildren();
+
+    if (!qs.length) {
+      const empty = document.createElement('p');
+      empty.className = 'sub';
+      empty.textContent = '暂无推荐复测题，可直接点击右上角「再练一轮新题」。';
+      list.appendChild(empty);
+      return;
+    }
+
+    qs.forEach((q, idx) => {
+      const card = document.createElement('div');
+      card.className = 'retest-card';
+      const title = document.createElement('strong');
+      title.textContent = `复测题 ${idx + 1}`;
+      const p = document.createElement('p');
+      p.className = 'question-text';
+      p.textContent = q;
+
+      const row = document.createElement('div');
+      row.className = 'row';
+      const speakBtn = document.createElement('button');
+      speakBtn.type = 'button';
+      speakBtn.textContent = '朗读题目';
+      speakBtn.addEventListener('click', () => speakEnglish(q, true));
+
+      const goBtn = document.createElement('button');
+      goBtn.type = 'button';
+      goBtn.className = 'primary';
+      goBtn.textContent = '直接用这题开练';
+      goBtn.addEventListener('click', () => {
+        unlockSpeech();
+        resetRound({ part: state.part, topic: state.topic, customQuestion: q });
+      });
+      row.append(speakBtn, goBtn);
+      card.append(title, p, row);
+      list.appendChild(card);
+    });
   }
 
   function switchTab(tabName) {
@@ -1035,7 +1452,7 @@
     if (!data.phrases.length) {
       const empty = document.createElement('p');
       empty.className = 'sub';
-      empty.textContent = '还没有保存过求助表达。卡住时点「用中文求助」，顺便就能把真正卡壳的表达存进这里复测。';
+      empty.textContent = '还没有保存过待复测表达。可以在「用中文求助」或「本次复盘」里把想练的表达一键存进来。';
       listEl.replaceChildren(empty);
       return;
     }
@@ -1051,7 +1468,7 @@
       title.textContent = item.zh || '未命名中文意思';
       const badge = document.createElement('span');
       badge.className = item.status === 'independent' ? 'badge ok' : 'badge accent';
-      badge.textContent = item.status === 'independent' ? '已独立说出' : `提示后说出（${item.helpLevelUsed || 1} 级）`;
+      badge.textContent = item.status === 'independent' ? '已独立说出' : `待巩固（${item.helpLevelUsed || 1} 级）`;
       head.append(title, badge);
 
       const meta = document.createElement('p');
@@ -1117,7 +1534,6 @@
     const panel = el('profile-panel');
     panel.replaceChildren();
 
-    // Personal facts block
     const factsBlock = document.createElement('div');
     factsBlock.className = 'profile-block';
     const factsTitle = document.createElement('strong');
@@ -1150,7 +1566,7 @@
     } else {
       const empty = document.createElement('p');
       empty.className = 'sub';
-      empty.textContent = '每轮结束点评后会自动提炼你的个人背景，也可以手动补一条。';
+      empty.textContent = '每轮结束复盘后会自动提炼你的个人背景，也可以手动补一条。';
       factsBlock.appendChild(empty);
     }
 
@@ -1177,7 +1593,6 @@
     addRow.append(factInput, addBtn);
     factsBlock.appendChild(addRow);
 
-    // Error patterns block
     const errBlock = document.createElement('div');
     errBlock.className = 'profile-block';
     const errTitle = document.createElement('strong');
@@ -1188,7 +1603,7 @@
     if (!patterns.length) {
       const emptyErr = document.createElement('p');
       emptyErr.className = 'sub';
-      emptyErr.textContent = '每轮点击「结束本轮并点评」后，会在这里累计你反复出现的语法/搭配习惯。';
+      emptyErr.textContent = '每轮点击「结束本轮并复盘」后，会在这里累计你反复出现的语法/搭配习惯。';
       errBlock.appendChild(emptyErr);
     } else {
       patterns.forEach((p, idx) => {
@@ -1235,7 +1650,7 @@
     if (!data.sessions.length) {
       const empty = document.createElement('p');
       empty.className = 'sub';
-      empty.textContent = '还没有已结束并点评的轮次。练完一轮点击「结束本轮并点评」，逐字稿、点评和原音就会留在这里（刷新不丢失）。';
+      empty.textContent = '还没有已结束并复盘的轮次。练完一轮点击「结束本轮并复盘」，逐字稿、改动点和原音就会留在这里（刷新不丢失）。';
       listEl.replaceChildren(empty);
       return;
     }
@@ -1258,10 +1673,14 @@
       const container = document.createElement('div');
       container.className = 'history-turns';
 
-      if (session.review?.focus_point_title) {
+      const imps = session.review?.improvements || [];
+      if (imps.length) {
         const revBox = document.createElement('div');
         revBox.className = 'history-turn';
-        revBox.textContent = `本次改法（${session.review.focus_point_title}）：${session.review.improved_sentence || ''}`;
+        revBox.style.whiteSpace = 'pre-line';
+        revBox.textContent = imps
+          .map((it, i) => `${i + 1}. [${it.category}] ${it.original_excerpt} → ${it.improved_sentence}`)
+          .join('\n');
         container.appendChild(revBox);
       }
 
@@ -1340,12 +1759,12 @@
         ? data.profile.errorPatterns.map(p => `- **${p.label}**（累计 ${p.count} 次）｜例句：\`${p.example || ''}\``)
         : ['- （暂无）']),
       '',
-      '## 三、中文求助表达队列',
+      '## 三、待复测表达队列',
       ...(data.phrases.length
         ? data.phrases.map(p => `- [${p.status === 'independent' ? 'x' : ' '}] ${p.zh} → \`${p.easySentence || p.keywords}\`${p.nativeUpgrade ? `（升级：\`${p.nativeUpgrade}\`）` : ''}（${p.topicTitle || ''}）`)
         : ['- （暂无）']),
       '',
-      '## 四、最近练习轮次（含逐字稿与单点点评）'
+      '## 四、最近练习轮次（含逐字稿与多处复盘）'
     ];
 
     for (const ses of data.sessions) {
@@ -1356,7 +1775,9 @@
       }
       if (ses.review) {
         lines.push(`- **是否正面回答**：${ses.review.answered_directly?.ok === false ? '有偏题' : '是'}（${ses.review.answered_directly?.note || ''}）`);
-        lines.push(`- **单点改法（${ses.review.focus_point_title || ''}）**：\`${ses.review.original_excerpt || ''}\` → \`${ses.review.improved_sentence || ''}\``);
+        for (const it of ses.review.improvements || []) {
+          lines.push(`- **改法（第 ${it.turn_index || 1} 答 · ${it.category || ''}）**：\`${it.original_excerpt || ''}\` → \`${it.improved_sentence || ''}\``);
+        }
       }
     }
 
@@ -1459,6 +1880,47 @@
     }
   });
 
+  // Topic import events
+  el('import-topic-file-btn').addEventListener('click', () => el('topic-file-input').click());
+  el('topic-file-input').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const count = normalizeImportedTopics(JSON.parse(text));
+      el('topic-import-status').textContent = `成功导入 ${count} 组话题（已合并到上方「真题话题」下拉框）。`;
+    } catch (err) {
+      el('topic-import-status').textContent = `导入失败：${err.message}`;
+    } finally {
+      e.target.value = '';
+    }
+  });
+
+  el('import-topic-text-btn').addEventListener('click', () => {
+    const txt = el('topic-json-input').value.trim();
+    if (!txt) {
+      el('topic-import-status').textContent = '请先粘贴 JSON 题库内容。';
+      return;
+    }
+    try {
+      const count = normalizeImportedTopics(JSON.parse(txt));
+      el('topic-json-input').value = '';
+      el('topic-import-status').textContent = `成功导入 ${count} 组话题（已合并到上方「真题话题」下拉框）。`;
+    } catch (err) {
+      el('topic-import-status').textContent = `导入失败：${err.message}`;
+    }
+  });
+
+  el('download-template-btn').addEventListener('click', downloadTopicsTemplate);
+
+  el('clear-topics-btn').addEventListener('click', () => {
+    if (!confirm('确定清空本机导入的自定义剑雅题库吗？（内置题库仍保留）')) return;
+    localStorage.removeItem(CUSTOM_TOPICS_STORAGE);
+    updateCustomTopicsBadge();
+    populateTopics();
+    el('topic-import-status').textContent = '已清空自定义导入题库。';
+  });
+
   el('part-select').addEventListener('change', populateTopics);
 
   el('start-btn').addEventListener('click', () => {
@@ -1472,7 +1934,7 @@
     el('setup-status').textContent = '';
     const part = el('part-select').value;
     const topicId = el('topic-select').value;
-    const topic = (window.SPEAKING_TOPICS?.[part] || []).find(t => t.id === topicId) || null;
+    const topic = getMergedTopics(part).find(t => t.id === topicId) || null;
     resetRound({ part, topic });
   });
 
@@ -1570,15 +2032,43 @@
 
   el('finish-round-btn').addEventListener('click', finishRoundAndReview);
 
-  el('retry-rec-btn').addEventListener('click', () => {
-    if (state.recorder && state.activeMode === 'retry') stopRecording(false);
-    else startRecording('retry');
+  // 3-step review card controls
+  el('step-recap-btn').addEventListener('click', () => switchReviewStep('recap'));
+  el('step-drill-btn').addEventListener('click', () => switchReviewStep('drill'));
+  el('step-retest-btn').addEventListener('click', () => switchReviewStep('retest'));
+  el('goto-drill-btn').addEventListener('click', () => switchReviewStep('drill'));
+  el('goto-retest-btn').addEventListener('click', () => switchReviewStep('retest'));
+
+  el('imp-prev-btn').addEventListener('click', () => {
+    state.impIndex = Math.max(0, state.impIndex - 1);
+    renderImprovementPager();
   });
 
-  el('practice-retest-btn').addEventListener('click', () => {
-    unlockSpeech();
-    const q = el('retest-question').textContent.trim();
-    if (q) resetRound({ part: state.part, topic: state.topic, customQuestion: q });
+  el('imp-next-btn').addEventListener('click', () => {
+    const len = state.reviewData?.improvements?.length || 1;
+    state.impIndex = Math.min(len - 1, state.impIndex + 1);
+    renderImprovementPager();
+  });
+
+  el('imp-save-btn').addEventListener('click', () => {
+    const item = state.reviewData?.improvements?.[state.impIndex];
+    if (!item || item._saved) return;
+    const data = loadData();
+    data.phrases.push({
+      zh: item.zh_meaning || `${item.category || '改进表达'}（第 ${item.turn_index || 1} 答）`,
+      keywords: item.original_excerpt || '',
+      starter: '',
+      easySentence: item.improved_sentence || '',
+      nativeUpgrade: item.native_upgrade || '',
+      topicTitle: state.topic ? state.topic.title : '口语练习',
+      helpLevelUsed: 1,
+      status: 'guided',
+      createdAt: Date.now()
+    });
+    item._saved = true;
+    saveData(data);
+    renderMemoryHub();
+    renderImprovementPager();
   });
 
   el('new-round-btn').addEventListener('click', () => {
@@ -1603,6 +2093,7 @@
   }
 
   refreshKeyUi();
+  updateCustomTopicsBadge();
   populateTopics();
   renderMemoryHub();
 })();
