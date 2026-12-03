@@ -34,6 +34,8 @@
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
   const DATA_STORAGE = 'ielts_speaking_ai_data_v1';
   const ACTIVE_STUDIO_STORAGE = 'ielts_speaking_active_studio_v1';
+  // 考场台首录草稿：中途退回首页后可继续没录完的那一轮
+  const EXAM_DRAFT_STORAGE = 'ielts_speaking_exam_draft_v1';
   const CUSTOM_TOPICS_STORAGE = 'ielts_speaking_custom_topics_v1';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
@@ -69,6 +71,7 @@
     diagnosis: null,
     drillCounts: {}, // fixIdx -> 0..3
     abTakes: {}, // qIndex -> { blob, mimeType, audioUrl, audioKey, durationSec, targetSec, activeTrack: 'A'|'B', verify: { passed, transcript, tip } }
+    abOverallSummary: '', // 二录对比整体进步摘要（存状态而非只读 DOM，归档/导出才不丢）
     transferPrompts: [],
     transferTakes: {}, // tIdx -> { audioKey, audioUrl, durationSec }
     activeSessionId: null,
@@ -161,10 +164,11 @@
   // LocalStorage data
   function loadData() {
     const fallback = {
-      stats: { rounds: 0, answers: 0, durationSec: 0, unclearCount: 0 },
+      stats: { rounds: 0, answers: 0, answered: 0, durationSec: 0, unclearCount: 0 },
       phrases: [],
       profile: { facts: [], errorPatterns: [] },
       warmupProgress: {},
+      practiceDates: [],
       sessions: []
     };
     try {
@@ -175,6 +179,7 @@
         stats: {
           rounds: Number(p?.stats?.rounds) || 0,
           answers: Number(p?.stats?.answers) || 0,
+          answered: Number(p?.stats?.answered) || 0,
           durationSec: Number(p?.stats?.durationSec) || 0,
           unclearCount: Number(p?.stats?.unclearCount) || 0
         },
@@ -184,6 +189,7 @@
           errorPatterns: Array.isArray(p?.profile?.errorPatterns) ? p.profile.errorPatterns : []
         },
         warmupProgress: (p?.warmupProgress && typeof p.warmupProgress === 'object') ? p.warmupProgress : {},
+        practiceDates: Array.isArray(p?.practiceDates) ? p.practiceDates.filter(d => typeof d === 'string') : [],
         sessions: Array.isArray(p?.sessions) ? p.sessions : []
       };
     } catch (e) {
@@ -195,6 +201,65 @@
     try {
       localStorage.setItem(DATA_STORAGE, JSON.stringify(data));
     } catch (e) {}
+  }
+
+  // 练习台账：用本地日期，避免 UTC 跨天把「今天」算到昨天
+  function localDateKey(ts = Date.now()) {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+
+  function markPracticeToday() {
+    const data = loadData();
+    const key = localDateKey();
+    if (!Array.isArray(data.practiceDates)) data.practiceDates = [];
+    if (!data.practiceDates.includes(key)) {
+      data.practiceDates.push(key);
+      data.practiceDates = data.practiceDates.slice(-400);
+      saveData(data);
+    }
+    renderPracticeLine();
+  }
+
+  // 录完一题就记一次：台账按「开口答过的题」算，不必等诊断完成
+  function noteAnswerRecorded() {
+    const data = loadData();
+    const key = localDateKey();
+    if (!Array.isArray(data.practiceDates)) data.practiceDates = [];
+    if (!data.practiceDates.includes(key)) data.practiceDates.push(key);
+    data.practiceDates = data.practiceDates.slice(-400);
+    data.stats.answered = (Number(data.stats.answered) || 0) + 1;
+    saveData(data);
+    renderPracticeLine();
+  }
+
+  function countPracticeDaysThisWeek(dates) {
+    if (!Array.isArray(dates) || !dates.length) return 0;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    // 周一为一周起点
+    const offset = (now.getDay() + 6) % 7;
+    const monday = new Date(now.getTime() - offset * 86400000);
+    const set = new Set(dates);
+    let count = 0;
+    for (let i = 0; i < 7; i += 1) {
+      const day = new Date(monday.getTime() + i * 86400000);
+      if (set.has(localDateKey(day.getTime()))) count += 1;
+    }
+    return count;
+  }
+
+  function renderPracticeLine() {
+    const line = el('practice-line');
+    if (!line) return;
+    const data = loadData();
+    const week = countPracticeDaysThisWeek(data.practiceDates);
+    // 老数据没有 answered 字段，退回已诊断题数
+    const answers = Math.max(Number(data.stats?.answered) || 0, Number(data.stats?.answers) || 0);
+    line.textContent = answers || week
+      ? `本周已练 ${week} 天 · 累计 ${answers} 题`
+      : '还没开过口，今天先来 3 关热身';
   }
 
   // Active Studio Persistence (Resume across refresh / reopen from history)
@@ -210,27 +275,41 @@
     }
   }
 
+  // 精修台状态序列化：快照、归档、导出共用同一份，避免三处口径不一致
+  function serializeStudioState() {
+    const serializedAb = {};
+    for (const [k, v] of Object.entries(state.abTakes || {})) {
+      if (!v) continue;
+      serializedAb[k] = {
+        audioKey: v.audioKey || '',
+        mimeType: v.mimeType || 'audio/mp4',
+        durationSec: v.durationSec || 0,
+        targetSec: v.targetSec || null,
+        activeTrack: v.activeTrack || 'A',
+        verify: v.verify || null
+      };
+    }
+    const serializedTransfer = {};
+    for (const [k, v] of Object.entries(state.transferTakes || {})) {
+      if (!v) continue;
+      serializedTransfer[k] = {
+        audioKey: v.audioKey || '',
+        durationSec: v.durationSec || 0
+      };
+    }
+    return {
+      drillCounts: state.drillCounts || {},
+      abTakes: serializedAb,
+      abOverallSummary: state.abOverallSummary || (el('ab-overall-summary').hidden ? '' : el('ab-overall-summary').textContent || ''),
+      transferPrompts: state.transferPrompts || [],
+      transferTakes: serializedTransfer
+    };
+  }
+
   function saveActiveStudio() {
     if (!state.diagnosis) return;
     try {
-      const serializedAb = {};
-      for (const [k, v] of Object.entries(state.abTakes || {})) {
-        serializedAb[k] = {
-          audioKey: v.audioKey || '',
-          mimeType: v.mimeType || 'audio/mp4',
-          durationSec: v.durationSec || 0,
-          targetSec: v.targetSec || null,
-          activeTrack: v.activeTrack || 'A',
-          verify: v.verify || null
-        };
-      }
-      const serializedTransfer = {};
-      for (const [k, v] of Object.entries(state.transferTakes || {})) {
-        serializedTransfer[k] = {
-          audioKey: v.audioKey || '',
-          durationSec: v.durationSec || 0
-        };
-      }
+      const studio = serializeStudioState();
       const snapshot = {
         version: 1,
         sessionId: state.activeSessionId || null,
@@ -254,14 +333,42 @@
           p2Notes: q.p2Notes || ''
         })),
         diagnosis: state.diagnosis,
-        drillCounts: state.drillCounts || {},
-        abTakes: serializedAb,
-        abOverallSummary: el('ab-overall-summary').hidden ? '' : el('ab-overall-summary').textContent,
-        transferPrompts: state.transferPrompts || [],
-        transferTakes: serializedTransfer
+        drillCounts: studio.drillCounts,
+        abTakes: studio.abTakes,
+        abOverallSummary: studio.abOverallSummary,
+        transferPrompts: studio.transferPrompts,
+        transferTakes: studio.transferTakes
       };
       localStorage.setItem(ACTIVE_STUDIO_STORAGE, JSON.stringify(snapshot));
+      syncStudioToSession(studio);
     } catch (e) {}
+  }
+
+  // 把当前精修进度镜像回 sessions 记录：这样即使没点「归档」，历史里打开也是完整状态
+  function syncStudioToSession(studio) {
+    if (!state.activeSessionId) return;
+    try {
+      const data = loadData();
+      const ses = data.sessions.find(s => s.id === state.activeSessionId);
+      if (!ses) return;
+      ses.studio = {
+        drillCounts: studio.drillCounts || {},
+        abTakes: studio.abTakes || {},
+        abOverallSummary: studio.abOverallSummary || '',
+        transferPrompts: studio.transferPrompts || [],
+        transferTakes: studio.transferTakes || {},
+        updatedAt: Date.now()
+      };
+      saveData(data);
+    } catch (e) {}
+  }
+
+  // 完成今日学习并归档：先把二录 / 验收 / 打卡 / 串题写回历史，再清空进行中的快照
+  function archiveActiveStudio() {
+    if (state.diagnosis) {
+      syncStudioToSession(serializeStudioState());
+    }
+    clearActiveStudio();
   }
 
   function clearActiveStudio() {
@@ -353,9 +460,11 @@
     state.transferTakes = restoredTr;
 
     if (snap.abOverallSummary) {
+      state.abOverallSummary = snap.abOverallSummary;
       el('ab-overall-summary').textContent = snap.abOverallSummary;
       el('ab-overall-summary').hidden = false;
     } else {
+      state.abOverallSummary = '';
       el('ab-overall-summary').hidden = true;
       el('ab-overall-summary').textContent = '';
     }
@@ -950,12 +1059,71 @@
       }
       saveData(d);
       renderWarmupEntry();
+      if (passed) markPracticeToday();
     }
     state.wuIndex += 1;
     renderWarmupCard();
   }
 
   // Build Question Queue (0 Token)
+  const TOPIC_STOPWORDS = new Set('the and for with you your that this from have has are was were what which who how why when where about would could should describe explain talk about into over than then them they their there here just like also some more most very really thing things people person time times place places'.split(' '));
+
+  function topicTokens(topic) {
+    const text = [
+      topic?.title,
+      topic?.cue,
+      topic?.topic,
+      ...(Array.isArray(topic?.bullets) ? topic.bullets : []),
+      ...(Array.isArray(topic?.questions) ? topic.questions : []),
+      ...(Array.isArray(topic?.seedQuestions) ? topic.seedQuestions : [])
+    ].filter(Boolean).join(' ')
+      .replace(/[（(][^）)]*[）)]/g, ' ')
+      .toLowerCase();
+    const words = text.match(/[a-z][a-z'-]{2,}/g) || [];
+    return new Set(words.filter(w => !TOPIC_STOPWORDS.has(w)));
+  }
+
+  // 历史里每道题都记了 topic，用它统计每个话题练过几次 / 最近一次时间
+  function topicUsageMap() {
+    const map = new Map();
+    for (const ses of loadData().sessions || []) {
+      const ts = Number(ses.createdAt) || 0;
+      for (const turn of ses.turns || []) {
+        const name = String(turn.topic || '').trim();
+        if (!name) continue;
+        const rec = map.get(name) || { count: 0, lastSeen: 0 };
+        rec.count += 1;
+        rec.lastSeen = Math.max(rec.lastSeen, ts);
+        map.set(name, rec);
+      }
+    }
+    return map;
+  }
+
+  // 优先没练过 / 最久没练过；同档内若有主题关联要求，取重叠词最多的一组
+  function pickRotatingTopic(part, usage, affinity) {
+    const topics = getMergedTopics(part);
+    if (!topics.length) return null;
+    const scored = topics.map(t => {
+      const rec = usage.get(String(t.title || '').trim()) || { count: 0, lastSeen: 0 };
+      let score = 0;
+      if (affinity && affinity.size) {
+        for (const word of topicTokens(t)) {
+          if (affinity.has(word)) score += 1;
+        }
+      }
+      return { topic: t, count: rec.count, lastSeen: rec.lastSeen, score };
+    });
+    scored.sort((a, b) => a.count - b.count || a.lastSeen - b.lastSeen);
+    const minCount = scored[0].count;
+    let pool = scored.filter(s => s.count === minCount);
+    if (affinity && affinity.size) {
+      const best = Math.max(...pool.map(s => s.score));
+      pool = pool.filter(s => s.score === best);
+    }
+    return pool[Math.floor(Math.random() * pool.length)].topic;
+  }
+
   function buildQuestionQueue() {
     const queue = [];
     let qIdx = 0;
@@ -1034,10 +1202,12 @@
       const part = el('free-part-select').value;
       state.examMode = part;
       if (part === 'full_mock') {
-        const p1 = getMergedTopics('part1')[0];
-        const p2 = getMergedTopics('part2')[0];
-        const p3 = getMergedTopics('part3')[0];
-        state.examTitle = 'FULL_MOCK · 自选全真模考';
+        // 轮换抽题：优先没练过 / 最久没练过的题组，并让 Part 3 尽量贴着 Part 2 的主题
+        const usage = topicUsageMap();
+        const p1 = pickRotatingTopic('part1', usage);
+        const p2 = pickRotatingTopic('part2', usage);
+        const p3 = p2 ? pickRotatingTopic('part3', usage, topicTokens(p2)) : pickRotatingTopic('part3', usage);
+        state.examTitle = p2 ? `FULL_MOCK · ${p2.title}` : 'FULL_MOCK · 自选全真模考';
         pushPart1(p1);
         pushPart2(p2);
         pushPart3(p3);
@@ -1072,8 +1242,11 @@
     state.drillCounts = {};
     state.abTakes = {};
     state.transferTakes = {};
+    state.abOverallSummary = '';
     el('ab-overall-summary').hidden = true;
     el('ab-overall-summary').textContent = '';
+    // 开新课即视为放弃上一轮未完成的首录草稿
+    clearExamDraft();
 
     el('exam-live-stage').hidden = false;
     el('exam-review-stage').hidden = true;
@@ -1086,6 +1259,118 @@
       try { URL.revokeObjectURL(url); } catch (e) {}
     }
     state.objectUrls = [];
+  }
+
+  // ---- 首录草稿：每录完 1 题就落盘，中途退回首页也能接着录 ----
+  function serializeExamQueue() {
+    return (state.queue || []).filter(q => q.blob || q.audioKey).map(q => ({
+      qIndex: q.qIndex,
+      part: q.part,
+      topic: q.topic,
+      question: q.question,
+      bullets: q.bullets || [],
+      prepSec: q.prepSec || 60,
+      targetSec: q.targetSec || [15, 25],
+      warnSec: q.warnSec || 30,
+      isFollowUp: Boolean(q.isFollowUp),
+      isDynamicFollowUp: Boolean(q.isDynamicFollowUp),
+      enableDynamicFollowUp: q.enableDynamicFollowUp !== false,
+      durationSec: q.durationSec || 0,
+      audioKey: q.audioKey || '',
+      mimeType: q.mimeType || 'audio/mp4',
+      p2Notes: q.p2Notes || ''
+    }));
+  }
+
+  function loadExamDraft() {
+    try {
+      const raw = localStorage.getItem(EXAM_DRAFT_STORAGE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.queue) || !parsed.queue.length) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function clearExamDraft() {
+    try { localStorage.removeItem(EXAM_DRAFT_STORAGE); } catch (e) {}
+    renderDraftCard();
+  }
+
+  function saveExamDraft() {
+    try {
+      const queue = serializeExamQueue();
+      if (!queue.length) {
+        localStorage.removeItem(EXAM_DRAFT_STORAGE);
+        renderDraftCard();
+        return;
+      }
+      localStorage.setItem(EXAM_DRAFT_STORAGE, JSON.stringify({
+        version: 1,
+        examMode: state.examMode,
+        examTitle: state.examTitle,
+        currentIdx: state.currentIdx,
+        updatedAt: Date.now(),
+        queue
+      }));
+      renderDraftCard();
+    } catch (e) {}
+  }
+
+  function renderDraftCard() {
+    const card = el('draft-card');
+    if (!card) return;
+    const snap = loadExamDraft();
+    if (!snap) {
+      card.hidden = true;
+      return;
+    }
+    const recorded = snap.queue.length;
+    el('draft-title').textContent = snap.examTitle || '未完成的脱稿首录';
+    el('draft-progress').textContent = `已录 ${recorded} 题`;
+    el('draft-meta').textContent = `上次停在 Q${Math.min((Number(snap.currentIdx) || 0) + 1, recorded)} · ${formatDateTime(snap.updatedAt || Date.now())} · 录音只存在本机`;
+    el('draft-recap-btn').textContent = `用已录的 ${recorded} 题开始复盘`;
+    card.hidden = false;
+  }
+
+  async function restoreExamDraft(snap, mode = 'continue') {
+    if (!snap || !Array.isArray(snap.queue) || !snap.queue.length) return;
+    unlockSpeech();
+    stopSpeaking();
+    if (state.recorder) stopRecorder(true);
+    clearRoundMemoryUrls();
+    state.examMode = snap.examMode || 'part1';
+    state.examTitle = snap.examTitle || '未完成的脱稿首录';
+    state.diagnosis = null;
+    state.drillCounts = {};
+    state.abTakes = {};
+    state.transferTakes = {};
+    state.abOverallSummary = '';
+    el('ab-overall-summary').hidden = true;
+    el('ab-overall-summary').textContent = '';
+
+    const queue = [];
+    for (const q of snap.queue) {
+      const item = { ...q, blob: null, audioUrl: '' };
+      if (q.audioKey) {
+        const blob = await loadAudioBlob(q.audioKey);
+        if (blob) {
+          item.blob = blob;
+          item.audioUrl = URL.createObjectURL(blob);
+          state.objectUrls.push(item.audioUrl);
+        }
+      }
+      queue.push(item);
+    }
+    state.queue = queue;
+    state.currentIdx = Math.min(Math.max(0, Number(snap.currentIdx) || 0), queue.length - 1);
+    el('exam-live-stage').hidden = false;
+    el('exam-review-stage').hidden = true;
+    showView('exam');
+    renderCurrentQuestion();
+    if (mode === 'recap') showSelfListenStage();
   }
 
   // View 2: Exam Stage Rendering & Timers
@@ -1205,11 +1490,18 @@
 
     const isFullMock = state.examMode === 'full_mock';
     const hasAudio = Boolean(item.blob);
+    const recordedCount = state.queue.filter(q => q.blob).length;
     el('open-sos-btn').hidden = isFullMock;
-    el('exam-rerecord-btn').hidden = isFullMock || !hasAudio;
+    // 主按钮录完后本身就会变成「重新录制本题」，这里不再重复一个「重录本题」入口
+    el('exam-rerecord-btn').hidden = true;
     el('exam-next-btn').disabled = !hasAudio;
     el('exam-next-btn').textContent = state.currentIdx === state.queue.length - 1 ? '完成全部录音 → 自听' : '下一题';
     el('exam-rec-btn').disabled = isFullMock && hasAudio;
+    const recapBtn = el('exam-recap-btn');
+    if (recapBtn) {
+      recapBtn.hidden = recordedCount === 0;
+      recapBtn.textContent = `用已录的 ${recordedCount} 题开始复盘`;
+    }
     el('exam-rec-btn').textContent = hasAudio
       ? (isFullMock ? '本题已录完（模考不可重录）' : '重新录制本题')
       : '开始录音作答';
@@ -1228,10 +1520,19 @@
     el('exam-review-stage').hidden = false;
     el('back-to-questions-btn').hidden = isFullMock;
 
+    // 只复盘已经录过的题：录 1 题也能立刻收工诊断
+    const recorded = state.queue.map((item, idx) => ({ item, idx })).filter(x => x.item.blob || x.item.audioUrl);
+    const noticeTitle = el('review-notice-title');
+    if (noticeTitle) {
+      noticeTitle.textContent = recorded.length >= state.queue.length
+        ? '全部题目已录完'
+        : `已录 ${recorded.length} / ${state.queue.length} 题，可以先复盘`;
+    }
+
     const list = el('self-listen-list');
     list.replaceChildren();
 
-    state.queue.forEach((item, idx) => {
+    recorded.forEach(({ item, idx }) => {
       const box = document.createElement('div');
       box.className = 'self-listen-item';
 
@@ -1400,6 +1701,8 @@
           item.audioUrl = audioUrl;
           item.audioKey = audioKey;
           item.durationSec = durationSec;
+          noteAnswerRecorded();
+          saveExamDraft();
           renderCurrentQuestion();
           if (item.part === 'part3' && item.enableDynamicFollowUp && !item.isDynamicFollowUp && getApiKey()) {
             await generatePart3FollowUp(finishedTarget.idx);
@@ -1567,6 +1870,20 @@
     }
   }
 
+  // 逐题请求片段：题干 + Part 2 题卡提示点 + 关键词草稿（原文/无音频两条路都用同一份口径）
+  function buildQuestionPart(item, { transcriptOnly = false, transcript = '' } = {}) {
+    const partLabel = String(item.part || 'part1').toUpperCase();
+    const dur = Number(item.durationSec || 0).toFixed(1);
+    const audioNote = transcriptOnly ? ', NO AUDIO — evaluate from the verbatim transcript below' : '';
+    const lines = [`Question #${item.qIndex} (${partLabel}, duration ${dur}s${audioNote}): ${item.question}`];
+    if (Array.isArray(item.bullets) && item.bullets.length) {
+      lines.push(`Cue card bullet points (check coverage & development): ${item.bullets.map((b, i) => `(${i + 1}) ${b}`).join(' ')}`);
+    }
+    if (item.p2Notes) lines.push(`Candidate keyword notes for Part 2: ${item.p2Notes}`);
+    if (transcriptOnly) lines.push(`Verbatim Transcript: ${transcript || ''}`);
+    return lines.join('\n');
+  }
+
   function buildDiagnosisPrompt({ mode, title, knownFacts, existingErrors, hasPart2 }) {
     return [
       `IELTS Speaking Practice Batch Diagnostic (${String(mode || 'part1').toUpperCase()} - ${title || 'Practice'})`,
@@ -1574,8 +1891,9 @@
       knownFacts ? `Known candidate background facts: ${knownFacts}` : '',
       existingErrors ? `Previously observed error patterns: ${existingErrors}` : '',
       'Listen carefully to EACH question + audio/transcript below in order, and return ONLY a single JSON object with keys:',
+      'For Part 2 answers, the cue card bullet points are provided with the question — explicitly check in "directAnswerNote" / "timingNote" whether every bullet was covered and how well it was developed (missing bullets count as lost marks).',
       '- "perQuestion": array matching each question in order: {"qIndex": integer, "question": string, "durationSec": number, "fillerCount": integer (count of uh/um/er/false-start stumbles), "transcript": STRICTLY VERBATIM transcription preserving ALL grammar mistakes, hesitations (um/uh), repetitions, incomplete sentences and [unclear] for genuinely unintelligible words — NEVER auto-correct their English, "answeredDirectly": boolean (true only if they directly answered what the question asked rather than drifting off-topic), "directAnswerNote": concise Chinese note, "timingNote": concise Chinese comment referencing actual duration}.',
-      '- "bandSnapshot": {"fc": "Fluency & Coherence brief Band estimate + 1-line note", "lr": "Lexical Resource brief Band + 1-line note", "gra": "Grammatical Range & Accuracy brief Band + 1-line note", "p": "Pronunciation/clarity brief Band + 1-line note", "summary": "2-sentence concise Chinese summary calibrated to Band 6.5 goal"}.',
+      '- "bandSnapshot": {"fc": "Fluency & Coherence brief Band estimate + 1-line note", "lr": "Lexical Resource brief Band + 1-line note", "gra": "Grammatical Range & Accuracy brief Band + 1-line note", "p": "Pronunciation/clarity brief Band + 1-line note — ONLY from real audio; never invent a pronunciation score for answers that have no audio", "summary": "2-sentence concise Chinese summary calibrated to Band 6.5 goal"}.',
       '- "fixes": UNLIMITED sentence-by-sentence array scanning EVERY sentence across ALL answers so NO Band <6.5 grammar error, off-topic/timing issue, or awkward expression is missed (no artificial 2-3 cap). Sort must_fix first, then upgrade. Each item: {"id": "f1", "qIndex": integer, "sentenceIndex": integer (1-based within that answer), "priority": "must_fix"|"upgrade", "category": "审题与节奏"|"基础语法 GRA"|"地道改述 LR"|"发音重音 P", "fullSentence": "complete sentence from transcript containing the issue", "originalQuote": "exact substring inside fullSentence", "problemZh": "1-2 concise Chinese sentences (no fluff)", "safeEn": "Band 6.0 safe natural spoken sentence", "upgradeEn": "Band 6.5+ idiomatic spoken sentence", "stressHint": "brief Chinese tip on sentence stress/pausing/pronunciation"}.',
       '- "keepGood": array of 1-4 genuinely natural or accurate expressions/sentences from the candidate\'s own answers worth keeping: {"qIndex": integer, "quote": string, "whyGoodZh": "1 concise Chinese sentence"}.',
       hasPart2
@@ -1624,10 +1942,7 @@
 
       for (const item of recorded) {
         const b64 = await blobToBase64(item.blob);
-        parts.push({
-          text: `Question #${item.qIndex} (${item.part.toUpperCase()}, duration ${item.durationSec.toFixed(1)}s): ${item.question}` +
-            (item.p2Notes ? `\nCandidate keyword notes for Part 2: ${item.p2Notes}` : '')
-        });
+        parts.push({ text: buildQuestionPart(item) });
         parts.push({ inlineData: { mimeType: item.mimeType, data: b64 } });
       }
 
@@ -1646,6 +1961,7 @@
       // Save to persistent learner profile & session history
       state.activeSessionId = saveBatchSession(data, recorded, diag);
       saveActiveStudio();
+      clearExamDraft();
       renderResumeCard();
       pruneAudioBlobs();
       renderMemoryDrawer();
@@ -1662,6 +1978,140 @@
     }
   }
 
+  // ---- 错因标签归一化：模型每次措辞都会漂移，不归并就会把同一个病灶拆成多条 ----
+  const ERROR_LABEL_GROUPS = [
+    ['动词不定式否定', '不定式否定', '不定式错误', '动词不定式错误', 'to不定式否定'],
+    ['第三人称单数', '三单', '主谓一致', '主谓一致错误', '主语谓语不一致'],
+    ['时态', '时态错误', '时态混用', '时态不一致', '过去时错误'],
+    ['冠词', '冠词缺失', '冠词误用', '冠词漏用'],
+    ['介词', '介词误用', '介词搭配', '介词缺失'],
+    ['名词单复数', '单复数', '单复数错误', '可数不可数', '复数形式'],
+    ['词性误用', '词性错误', '词性'],
+    ['中式表达', '中式英语', '中文直译', '直译'],
+    ['卡顿与填充', '卡顿', '停顿', '流利度', '卡壳'],
+    ['重复用词', '词汇重复', '重复'],
+    ['语序', '语序错误', '句子语序'],
+    ['比较级', '比较级最高级', '比较级错误'],
+    ['被动语态', '被动语态错误', '被动'],
+    ['连词与从句', '从句', '连词误用', '从句结构']
+  ];
+
+  // 去空格、去中英标点、去括号补充说明（括号里常是例句，不是标签本体）
+  function normalizeErrorLabel(raw) {
+    return String(raw || '')
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .replace(/[\s\u3000·・\-—_/、,，.。;；:：'"“”‘’`~!！?？|]+/g, '')
+      .replace(/[\[\]【】<>《》]/g, '')
+      .toLowerCase();
+  }
+
+  const ERROR_LABEL_ALIAS = (() => {
+    const map = {};
+    for (const group of ERROR_LABEL_GROUPS) {
+      const canonical = normalizeErrorLabel(group[0]);
+      for (const word of group) map[normalizeErrorLabel(word)] = canonical;
+    }
+    return map;
+  })();
+
+  function editDistance(a, b) {
+    if (a === b) return 0;
+    const m = a.length;
+    const n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    let prev = new Array(n + 1);
+    let cur = new Array(n + 1);
+    for (let j = 0; j <= n; j += 1) prev[j] = j;
+    for (let i = 1; i <= m; i += 1) {
+      cur[0] = i;
+      for (let j = 1; j <= n; j += 1) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      }
+      [prev, cur] = [cur, prev];
+    }
+    return prev[n];
+  }
+
+  function errorLabelKey(raw) {
+    const norm = normalizeErrorLabel(raw);
+    return ERROR_LABEL_ALIAS[norm] || norm;
+  }
+
+  function isSameErrorLabel(keyA, keyB) {
+    if (!keyA || !keyB) return false;
+    if (keyA === keyB) return true;
+    const shorter = keyA.length <= keyB.length ? keyA : keyB;
+    const longer = keyA.length <= keyB.length ? keyB : keyA;
+    if (shorter.length >= 4 && longer.includes(shorter) && longer.length - shorter.length <= 3) return true;
+    const dist = editDistance(keyA, keyB);
+    return dist <= 2 && dist / Math.max(keyA.length, keyB.length) <= 0.34;
+  }
+
+  function findErrorPattern(patterns, label) {
+    const key = errorLabelKey(label);
+    return patterns.find(p => isSameErrorLabel(errorLabelKey(p.label || p.key || ''), key));
+  }
+
+  // 合并既有条目（老数据里可能已经漂移出好几条同义记录）
+  function compactErrorPatterns(patterns) {
+    const merged = [];
+    for (const p of patterns || []) {
+      if (!p) continue;
+      const label = String(p.label || p.key || '').trim();
+      if (!label) continue;
+      const hit = findErrorPattern(merged, label);
+      if (!hit) {
+        merged.push({
+          key: errorLabelKey(label),
+          label,
+          example: String(p.example || '').trim(),
+          count: Number(p.count) || 1,
+          lastSeen: Number(p.lastSeen) || 0
+        });
+        continue;
+      }
+      hit.count += Number(p.count) || 1;
+      hit.lastSeen = Math.max(hit.lastSeen, Number(p.lastSeen) || 0);
+      if ((Number(p.lastSeen) || 0) >= (hit.lastSeen || 0) && String(p.example || '').trim()) {
+        hit.example = String(p.example).trim();
+      } else if (!hit.example && String(p.example || '').trim()) {
+        hit.example = String(p.example).trim();
+      }
+    }
+    return merged.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
+  }
+
+  function mergeErrorPattern(patterns, label, example) {
+    const hit = findErrorPattern(patterns, label);
+    const cleanExample = String(example || '').trim();
+    if (hit) {
+      hit.count = (Number(hit.count) || 1) + 1;
+      hit.lastSeen = Date.now();
+      if (cleanExample) hit.example = cleanExample;
+      // 同一病灶换了个更具体的说法时不改主标签，但记下别名方便排查
+      if (!Array.isArray(hit.aliases)) hit.aliases = [];
+      const raw = String(label || '').trim();
+      if (raw && raw !== hit.label && !hit.aliases.includes(raw)) hit.aliases.push(raw);
+      return hit;
+    }
+    // 存库前去掉括号里的举例说明，只留病灶本体
+    const displayLabel = String(label || '')
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim() || String(label || '').trim();
+    const entry = {
+      key: errorLabelKey(displayLabel),
+      label: displayLabel,
+      example: cleanExample,
+      count: 1,
+      lastSeen: Date.now()
+    };
+    patterns.push(entry);
+    return entry;
+  }
+
   function saveBatchSession(data, recorded, diag) {
     const newFacts = Array.isArray(diag?.profileUpdates?.newFacts) ? diag.profileUpdates.newFacts : [];
     for (const raw of newFacts) {
@@ -1673,6 +2123,8 @@
     data.profile.facts = data.profile.facts.slice(-MAX_FACTS);
 
     const errTags = Array.isArray(diag?.profileUpdates?.errorTags) ? diag.profileUpdates.errorTags : [];
+    // 先归并历史里已经漂移的旧条目，再写入本轮标签
+    data.profile.errorPatterns = compactErrorPatterns(data.profile.errorPatterns || []);
     for (const rawTag of errTags) {
       const isObj = rawTag && typeof rawTag === 'object';
       const label = String(isObj ? (rawTag.tag || rawTag.label || '') : (rawTag || '')).trim();
@@ -1682,20 +2134,7 @@
         const matchedFix = (diag.fixes || []).find(fx => fx.problemZh?.includes(label) || fx.category?.includes(label));
         tagExample = matchedFix?.originalQuote || '';
       }
-      const existing = data.profile.errorPatterns.find(p => p.label === label);
-      if (existing) {
-        existing.count = (Number(existing.count) || 1) + 1;
-        existing.lastSeen = Date.now();
-        if (tagExample) existing.example = tagExample;
-      } else {
-        data.profile.errorPatterns.push({
-          key: label.toLowerCase(),
-          label,
-          example: tagExample,
-          count: 1,
-          lastSeen: Date.now()
-        });
-      }
+      mergeErrorPattern(data.profile.errorPatterns, label, tagExample);
     }
     data.profile.errorPatterns.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
     data.profile.errorPatterns = data.profile.errorPatterns.slice(0, MAX_PATTERNS);
@@ -1708,6 +2147,12 @@
     data.stats.answers += recorded.length;
     data.stats.durationSec += totalDur;
     data.stats.unclearCount += unclearCount;
+
+    // 练习台账：本周打卡天数 + 累计题数（stats.answers）
+    const todayKey = localDateKey();
+    if (!Array.isArray(data.practiceDates)) data.practiceDates = [];
+    if (!data.practiceDates.includes(todayKey)) data.practiceDates.push(todayKey);
+    data.practiceDates = data.practiceDates.slice(-400);
 
     const sessionId = `ses_${Date.now()}`;
     data.sessions.unshift({
@@ -2253,6 +2698,8 @@
       }];
 
       const oldPerQ = safeList(state.diagnosis?.perQuestion);
+      const audioIdx = [];
+      const textOnlyIdx = [];
       for (const t of turns) {
         let blob = t.blob || null;
         if (!blob && t.audioKey) {
@@ -2261,16 +2708,21 @@
         const fallbackTranscript = t.transcript || (oldPerQ.find(p => Number(p.qIndex) === Number(t.qIndex))?.transcript) || '';
         if (blob) {
           const b64 = await blobToBase64(blob);
-          parts.push({
-            text: `Question #${t.qIndex} (${String(t.part || 'part1').toUpperCase()}, duration ${(t.durationSec || 0).toFixed(1)}s): ${t.question}` +
-              (t.p2Notes ? `\nCandidate keyword notes for Part 2: ${t.p2Notes}` : '')
-          });
+          parts.push({ text: buildQuestionPart(t) });
           parts.push({ inlineData: { mimeType: t.mimeType || blob.type || 'audio/mp4', data: b64 } });
+          audioIdx.push(t.qIndex);
         } else {
-          parts.push({
-            text: `Question #${t.qIndex} (${String(t.part || 'part1').toUpperCase()}, duration ${(t.durationSec || 0).toFixed(1)}s, audio evicted — evaluate from verbatim transcript): ${t.question}\nVerbatim Transcript: ${fallbackTranscript}`
-          });
+          parts.push({ text: buildQuestionPart(t, { transcriptOnly: true, transcript: fallbackTranscript }) });
+          textOnlyIdx.push(t.qIndex);
         }
+      }
+
+      // 纯文本降级重评：不能凭空给发音分
+      if (textOnlyIdx.length) {
+        parts[0].text += `\n\nAUDIO AVAILABILITY: Question(s) #${audioIdx.join(', ') || 'none'} still have audio; question(s) #${textOnlyIdx.join(', ')} are TRANSCRIPT ONLY (original audio was evicted). For transcript-only answers you MUST NOT estimate pronunciation at all — no invented accents, stress or clarity scores.` +
+          (audioIdx.length
+            ? ' Judge pronunciation only from the answers that still have audio, and note in the summary that some answers were re-scored from transcripts.'
+            : ' Since NO audio is available for this round, set bandSnapshot.p to exactly "无音频（基于逐字稿重评）" and skip every pronunciation-related fix (category 发音重音 P).');
       }
 
       const diag = await callGemini({
@@ -2279,6 +2731,12 @@
         temperature: 0.25,
         timeoutMs: 90000
       });
+
+      // 模型偶尔仍会硬凑发音分：全轮无音频时兜底改写
+      if (textOnlyIdx.length && !audioIdx.length) {
+        diag.bandSnapshot = { ...(diag.bandSnapshot || {}), p: '无音频（基于逐字稿重评）' };
+        diag.fixes = safeList(diag.fixes).filter(fx => !/发音/.test(String(fx.category || '')));
+      }
 
       if (sessionObj && !isCurrentStudio) {
         // Update saved session in localStorage and open it in View 3
@@ -2303,6 +2761,7 @@
           targetSes.p2PolishedRef = diag?.p2PolishedRef || '';
           targetSes.bandSnapshot = diag?.bandSnapshot || {};
           saveData(freshData);
+          const archived = targetSes.studio || {};
           await restoreStudioSnapshot({
             version: 1,
             sessionId: targetSes.id,
@@ -2311,10 +2770,12 @@
             examTitle: targetSes.topicTitle,
             queue: targetSes.turns,
             diagnosis: diag,
-            drillCounts: {},
-            abTakes: {},
-            transferPrompts: targetSes.transferPrompts || [],
-            transferTakes: {}
+            // 重评只换诊断结论，二录 / 验收 / 打卡 / 串题必须原样保留
+            drillCounts: archived.drillCounts || {},
+            abTakes: archived.abTakes || {},
+            abOverallSummary: archived.abOverallSummary || '',
+            transferPrompts: archived.transferPrompts || targetSes.transferPrompts || [],
+            transferTakes: archived.transferTakes || {}
           }, true);
         }
       } else {
@@ -2488,6 +2949,7 @@
           'Batch verification comparing candidate Take B re-recordings against Take A baseline.',
           fixes.length ? `Target fixes to check:\n${fixes.map(f => `- Q${f.qIndex}: replace "${f.originalQuote}" with "${f.safeEn}"`).join('\n')}` : '',
           perQ.length ? `Take A transcripts:\n${perQ.map(p => `- Q${p.qIndex} (${Number(p.durationSec || 0).toFixed(1)}s): ${p.transcript}`).join('\n')}` : '',
+          'PASS RULE: mark "passed": true as soon as the candidate fixes the original error IN THEIR OWN WORDS — any clear, grammatical rewording that still answers the question counts as a pass. Never require them to reproduce the suggested safeEn/upgradeEn sentence verbatim, and do not fail an answer for wording differences, added ideas or a different structure. Only mark false when the original error is still there or the meaning becomes unclear/wrong.',
           'Return ONLY a JSON object: {"overallProgress": "1-2 sentences in Chinese summarizing Take A -> Take B progress", "results": [{"qIndex": integer, "passed": boolean, "transcript": "strictly verbatim transcript of Take B", "tip": "1 concise Chinese sentence telling if old errors were fixed or what 1 minor tweak remains"}]}.'
         ].filter(Boolean).join('\n\n')
       }];
@@ -2507,7 +2969,8 @@
       });
 
       if (res.overallProgress) {
-        el('ab-overall-summary').textContent = `首录 → 二录进步摘要：${res.overallProgress}`;
+        state.abOverallSummary = `首录 → 二录进步摘要：${res.overallProgress}`;
+        el('ab-overall-summary').textContent = state.abOverallSummary;
         el('ab-overall-summary').hidden = false;
       }
 
@@ -2905,6 +3368,7 @@
           await restoreStudioSnapshot(activeSnap, true);
           return;
         }
+        const archived = ses.studio || {};
         const rebuiltSnap = {
           sessionId: ses.id,
           date: new Date(ses.createdAt || Date.now()).toISOString().slice(0, 10),
@@ -2939,10 +3403,12 @@
             p2Outline: ses.p2Outline || null,
             p2PolishedRef: ses.p2PolishedRef || ''
           },
-          drillCounts: {},
-          abTakes: {},
-          transferPrompts: ses.transferPrompts || [],
-          transferTakes: {}
+          // 归档时写回的二录 / AI 验收 / 打卡 / 串题，重开时原样还原
+          drillCounts: archived.drillCounts || {},
+          abTakes: archived.abTakes || {},
+          abOverallSummary: archived.abOverallSummary || '',
+          transferPrompts: archived.transferPrompts || ses.transferPrompts || [],
+          transferTakes: archived.transferTakes || {}
         };
         await restoreStudioSnapshot(rebuiltSnap, true);
         renderResumeCard();
@@ -2973,7 +3439,7 @@
 
   function exportMinimalMarkdown() {
     const data = loadData();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDateKey();
     const warmupItems = Array.isArray(state.dailyPack?.warmup) ? state.dailyPack.warmup : [];
     const pendingWarmups = warmupItems.filter(w => !(data.warmupProgress?.[w.id]?.graduated));
 
@@ -2982,10 +3448,16 @@
       ''
     ];
 
-    const latest = data.sessions[0];
-    if (latest) {
-      lines.push(`## 本次练考：${sessionTitle(latest)}`);
-      const bs = latest.bandSnapshot || {};
+    // 严格绑定「当前正在看的课次」：旧课导出绝不能混进最新一轮的首录/二录
+    const activeId = state.activeSessionId;
+    const target = (activeId ? data.sessions.find(s => s.id === activeId) : null) || data.sessions[0];
+    if (target) {
+      const isLive = Boolean(activeId) && activeId === target.id && Boolean(state.diagnosis);
+      const studio = isLive ? serializeStudioState() : (target.studio || {});
+      const abMap = studio.abTakes || {};
+      lines.push(`## 本次练考：${sessionTitle(target)}`);
+      lines.push(`- **课次**：${formatDateTime(target.createdAt || Date.now())}${isLive ? '' : '（历史课次）'}`);
+      const bs = target.bandSnapshot || {};
       if (bs.fc || bs.lr || bs.gra || bs.p || bs.summary) {
         lines.push(
           `- **四维快照**：FC \`${bs.fc || '—'}\` ｜ LR \`${bs.lr || '—'}\` ｜ GRA \`${bs.gra || '—'}\` ｜ P \`${bs.p || '—'}\``
@@ -2993,42 +3465,42 @@
         if (bs.summary) lines.push(`- **四维简评**：${bs.summary}`);
       }
       lines.push('', '### 逐题首录 / 二录对比与逐字稿');
-      for (const t of latest.turns || []) {
+      for (const t of target.turns || []) {
         const fillerTxt = (Number(t.fillerCount) || 0) > 0 ? ` · 卡顿 uh/um ${t.fillerCount} 次` : '';
         lines.push(`- **Q${t.qIndex}（首录 ${(t.durationSec || 0).toFixed(1)}s${t.answeredDirectly === false ? ' · 未正面答' : ''}${fillerTxt}）**：${t.question}`);
         lines.push(`  - 首录原话：\`${t.transcript || ''}\``);
-        const ab = state.abTakes[t.qIndex];
-        if (ab && (ab.blob || ab.audioKey)) {
+        const ab = abMap[t.qIndex];
+        if (ab && ab.audioKey) {
           lines.push(`  - 二录用时：${(ab.durationSec || 0).toFixed(1)}s${ab.verify ? `（${ab.verify.passed ? '已过关' : '需微调'}：${ab.verify.tip || ''}）` : ''}`);
           if (ab.verify?.transcript) {
             lines.push(`  - 二录原话：\`${ab.verify.transcript}\``);
           }
         }
       }
-      if (!el('ab-overall-summary').hidden && el('ab-overall-summary').textContent) {
-        lines.push('', `- **${el('ab-overall-summary').textContent}**`);
+      if (studio.abOverallSummary) {
+        lines.push('', `- **${studio.abOverallSummary}**`);
       }
-      if (safeList(latest.fixes).length) {
+      if (safeList(target.fixes).length) {
         lines.push('', '### 逐句精修清单');
-        for (const fx of safeList(latest.fixes)) {
+        for (const fx of safeList(target.fixes)) {
           const pri = fx.priority === 'must_fix' ? '必改硬伤' : '建议升级';
           lines.push(`- **[${pri}] ${fx.category}**（Q${fx.qIndex}）：\`${fx.originalQuote}\` → 6.0 \`${fx.safeEn}\` / 6.5+ \`${fx.upgradeEn || ''}\`（${fx.problemZh}）`);
         }
       }
-      if (safeList(latest.keepGood).length) {
+      if (safeList(target.keepGood).length) {
         lines.push('', '### 好句留用');
-        for (const kg of safeList(latest.keepGood)) {
+        for (const kg of safeList(target.keepGood)) {
           lines.push(`- **Q${kg.qIndex || 1}**：\`${kg.quote}\`（${kg.whyGoodZh}）`);
         }
       }
-      if (latest.p2Outline || latest.p2PolishedRef) {
+      if (target.p2Outline || target.p2PolishedRef) {
         lines.push('', '### Part 2 逻辑骨架与参考范文');
-        if (latest.p2Outline?.hook) lines.push(`- 开篇：${latest.p2Outline.hook}`);
-        if (Array.isArray(latest.p2Outline?.body)) {
-          latest.p2Outline.body.forEach((b, i) => lines.push(`- 展开 ${i + 1}：${b}`));
+        if (target.p2Outline?.hook) lines.push(`- 开篇：${target.p2Outline.hook}`);
+        if (Array.isArray(target.p2Outline?.body)) {
+          target.p2Outline.body.forEach((b, i) => lines.push(`- 展开 ${i + 1}：${b}`));
         }
-        if (latest.p2Outline?.takeaway) lines.push(`- 收尾：${latest.p2Outline.takeaway}`);
-        if (latest.p2PolishedRef) lines.push(`- Band 6.5 参考：${latest.p2PolishedRef}`);
+        if (target.p2Outline?.takeaway) lines.push(`- 收尾：${target.p2Outline.takeaway}`);
+        if (target.p2PolishedRef) lines.push(`- Band 6.5 参考：${target.p2PolishedRef}`);
       }
     }
 
@@ -3050,6 +3522,128 @@
     }
 
     downloadBlob(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }), `ielts-speaking-recap-${today}.md`);
+  }
+
+  // ---- 纯静态数据备份：只搬 localStorage 里的学习资产，不搬音频，保持轻量 ----
+  function exportDataBackup() {
+    const status = el('backup-status');
+    try {
+      const data = loadData();
+      const payload = {
+        app: 'ielts-speaking-ai',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data
+      };
+      downloadBlob(
+        new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' }),
+        `ielts-speaking-backup-${localDateKey()}.json`
+      );
+      if (status) status.textContent = `已导出：${data.sessions.length} 次课次 · ${data.phrases.length} 条待复测表达 · ${data.profile.facts.length} 条背景（不含音频）。`;
+    } catch (e) {
+      if (status) status.textContent = '导出失败，请重试。';
+    }
+  }
+
+  function mergeBackupData(current, incoming) {
+    if (!incoming || typeof incoming !== 'object') return current;
+    const merged = current;
+
+    // 背景事实：去重合并
+    const facts = new Set([...(current.profile.facts || [])]);
+    for (const f of (incoming.profile?.facts || [])) {
+      const text = String(f || '').trim();
+      if (text) facts.add(text);
+    }
+    merged.profile.facts = [...facts].slice(-MAX_FACTS);
+
+    // 错因：先各自归并，再按标签合并，计数取较大值避免来回同步翻倍
+    const patterns = compactErrorPatterns(current.profile.errorPatterns || []);
+    for (const raw of compactErrorPatterns(incoming.profile?.errorPatterns || [])) {
+      const hit = findErrorPattern(patterns, raw.label);
+      if (!hit) {
+        patterns.push(raw);
+        continue;
+      }
+      hit.count = Math.max(Number(hit.count) || 1, Number(raw.count) || 1);
+      hit.lastSeen = Math.max(Number(hit.lastSeen) || 0, Number(raw.lastSeen) || 0);
+      if (!hit.example && raw.example) hit.example = raw.example;
+    }
+    merged.profile.errorPatterns = patterns.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen)).slice(0, MAX_PATTERNS);
+
+    // 待复测表达：按「中文 + 句子 + 创建时间」去重
+    const phraseKey = p => `${String(p.zh || '').trim()}|${String(p.easySentence || p.nativeUpgrade || '').trim()}|${Number(p.createdAt) || 0}`;
+    const phraseKeys = new Set((current.phrases || []).map(phraseKey));
+    for (const p of (incoming.phrases || [])) {
+      if (!p || typeof p !== 'object') continue;
+      const key = phraseKey(p);
+      if (phraseKeys.has(key)) continue;
+      phraseKeys.add(key);
+      merged.phrases.push(p);
+    }
+
+    // 热身进度：取更靠后的进度
+    const progress = { ...(current.warmupProgress || {}) };
+    for (const [id, rec] of Object.entries(incoming.warmupProgress || {})) {
+      const local = progress[id];
+      if (!local) {
+        progress[id] = rec;
+        continue;
+      }
+      progress[id] = {
+        streak: Math.max(Number(local.streak) || 0, Number(rec?.streak) || 0),
+        graduated: Boolean(local.graduated || rec?.graduated)
+      };
+    }
+    merged.warmupProgress = progress;
+
+    // 练习日期：并集
+    merged.practiceDates = [...new Set([...(current.practiceDates || []), ...(incoming.practiceDates || [])])]
+      .filter(d => typeof d === 'string')
+      .sort()
+      .slice(-400);
+
+    // 课次：按 id 去重，同一 id 取精修进度更新的那份
+    const sessionWeight = ses => Math.max(Number(ses?.studio?.updatedAt) || 0, Number(ses?.createdAt) || 0);
+    const byId = new Map((current.sessions || []).map(s => [s.id, s]));
+    for (const ses of (incoming.sessions || [])) {
+      if (!ses || !ses.id) continue;
+      const exist = byId.get(ses.id);
+      if (!exist || sessionWeight(ses) > sessionWeight(exist)) byId.set(ses.id, ses);
+    }
+    merged.sessions = [...byId.values()]
+      .sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0))
+      .slice(0, MAX_SESSIONS);
+
+    // 统计：不累加，取较大值，避免反复导入把轮次刷爆
+    merged.stats = {
+      rounds: Math.max(Number(current.stats?.rounds) || 0, Number(incoming.stats?.rounds) || 0),
+      answers: Math.max(Number(current.stats?.answers) || 0, Number(incoming.stats?.answers) || 0),
+      answered: Math.max(Number(current.stats?.answered) || 0, Number(incoming.stats?.answered) || 0),
+      durationSec: Math.max(Number(current.stats?.durationSec) || 0, Number(incoming.stats?.durationSec) || 0),
+      unclearCount: Math.max(Number(current.stats?.unclearCount) || 0, Number(incoming.stats?.unclearCount) || 0)
+    };
+    return merged;
+  }
+
+  async function importDataBackup(file) {
+    const status = el('backup-status');
+    try {
+      const payload = JSON.parse(await file.text());
+      const incoming = payload?.data && typeof payload.data === 'object' ? payload.data : payload;
+      if (!incoming || (!Array.isArray(incoming.sessions) && !Array.isArray(incoming.phrases))) {
+        throw new Error('这不是本应用导出的备份文件');
+      }
+      const merged = mergeBackupData(loadData(), incoming);
+      saveData(merged);
+      renderMemoryDrawer();
+      renderPracticeLine();
+      renderResumeCard();
+      if (status) status.textContent = `已合并：${merged.sessions.length} 次课次 · ${merged.phrases.length} 条待复测表达 · ${merged.profile.errorPatterns.length} 类错因。`;
+      showToast('备份已合并到本机');
+    } catch (err) {
+      if (status) status.textContent = `导入失败：${err.message}`;
+    }
   }
 
   // Event Bindings
@@ -3211,6 +3805,9 @@
     stopRecorder(true);
     stopSpeaking();
     stopP2PrepTimer();
+    // 已录的题先落盘，首页会出现「继续首录」入口，不用一口气录完
+    saveExamDraft();
+    renderHomeView();
     showView('home');
   });
   el('exam-replay-btn').addEventListener('click', () => {
@@ -3253,6 +3850,13 @@
       showSelfListenStage();
     }
   });
+  el('exam-recap-btn').addEventListener('click', () => {
+    if (state.recorder) stopRecorder(true);
+    const recordedCount = state.queue.filter(q => q.blob || q.audioUrl).length;
+    if (!recordedCount) return;
+    saveExamDraft();
+    showSelfListenStage();
+  });
   el('back-to-questions-btn').addEventListener('click', () => {
     el('exam-review-stage').hidden = true;
     el('exam-live-stage').hidden = false;
@@ -3269,6 +3873,20 @@
   el('discard-studio-btn').addEventListener('click', () => {
     if (!confirm('确定放弃未完成的精修与二录进度吗？')) return;
     clearActiveStudio();
+  });
+
+  // 未完成首录的草稿入口
+  el('draft-resume-btn').addEventListener('click', async () => {
+    const snap = loadExamDraft();
+    if (snap) await restoreExamDraft(snap, 'continue');
+  });
+  el('draft-recap-btn').addEventListener('click', async () => {
+    const snap = loadExamDraft();
+    if (snap) await restoreExamDraft(snap, 'recap');
+  });
+  el('draft-discard-btn').addEventListener('click', () => {
+    if (!confirm('确定放弃这份未完成的首录草稿吗？（已录的本地音频会一并清掉入口）')) return;
+    clearExamDraft();
   });
 
   // View 1 Warmup & Exam start events
@@ -3319,8 +3937,10 @@
     showView('home');
   });
   el('studio-complete-btn').addEventListener('click', () => {
-    clearActiveStudio();
+    // 归档前把二录 / 验收 / 打卡 / 串题写回历史记录，重开精修台才不会只剩首录
+    archiveActiveStudio();
     renderHomeView();
+    renderPracticeLine();
     showView('home');
   });
   el('studio-reeval-btn').addEventListener('click', () => reEvaluateSession(null, true));
@@ -3348,6 +3968,14 @@
   el('tab-profile-btn').addEventListener('click', () => switchTab('profile'));
   el('tab-history-btn').addEventListener('click', () => switchTab('history'));
   el('export-md-btn').addEventListener('click', exportMinimalMarkdown);
+  el('export-backup-btn').addEventListener('click', exportDataBackup);
+  el('import-backup-btn').addEventListener('click', () => el('backup-file-input').click());
+  el('backup-file-input').addEventListener('change', async e => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    await importDataBackup(file);
+    e.target.value = '';
+  });
   el('clear-stats-btn').addEventListener('click', async () => {
     if (!confirm('确定清空本机保存的表达、学习画像、历史记录和录音缓存吗？')) return;
     localStorage.removeItem(DATA_STORAGE);
@@ -3496,10 +4124,50 @@
     });
   }
 
+  // 桌面端快捷键：Space 开始/停止录音、Enter 下一题、Esc 关闭弹窗（输入框聚焦时不拦截）
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const target = event.target;
+    const tag = target?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
+
+    if (event.key === 'Escape') {
+      const openDialogs = [...document.querySelectorAll('dialog[open]')];
+      const top = openDialogs[openDialogs.length - 1];
+      if (top) {
+        event.preventDefault();
+        top.close();
+      }
+      return;
+    }
+
+    const inLiveStage = state.currentView === 'exam' && !el('exam-live-stage').hidden;
+    if (!inLiveStage) return;
+    if (document.querySelector('dialog[open]')) return;
+
+    if (event.key === ' ' || event.code === 'Space') {
+      event.preventDefault();
+      if (state.busy) return;
+      if (state.recorder && state.recordingTarget?.type === 'exam') stopRecorder(false);
+      else if (!state.recorder) startRecorder({ type: 'exam', idx: state.currentIdx });
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      const nextBtn = el('exam-next-btn');
+      if (nextBtn && !nextBtn.disabled) {
+        event.preventDefault();
+        nextBtn.click();
+      }
+    }
+  });
+
   refreshKeyUi();
   updateCustomTopicsBadge();
   populateFreeTopics();
   renderMemoryDrawer();
   renderResumeCard();
+  renderDraftCard();
+  renderPracticeLine();
   loadDailyPack();
 })();

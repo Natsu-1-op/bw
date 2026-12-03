@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f6f7f9">
   <link rel="icon" href="data:,">
   <title>雅思口语 · AI 深度学习考场</title>
-  <link rel="stylesheet" href="style.css?v=10">
+  <link rel="stylesheet" href="style.css?v=11">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=15"></script>
+  <script defer src="app.js?v=16"></script>
 </head>
 <body>
   <header class="wrap topbar">
@@ -40,6 +40,22 @@
         <div class="cta-row top-gap">
           <button id="resume-studio-btn" class="primary" type="button">继续刚才的精修与二录</button>
           <button id="discard-studio-btn" class="ghost" type="button">放弃并开始新课</button>
+        </div>
+      </section>
+
+      <section id="draft-card" class="card resume-card" hidden>
+        <div class="section-head">
+          <div>
+            <span class="badge accent">未完成首录</span>
+            <h2 id="draft-title" class="card-title">继续刚才没录完的这一轮</h2>
+          </div>
+          <span id="draft-progress" class="badge ok"></span>
+        </div>
+        <p id="draft-meta" class="sub"></p>
+        <div class="cta-row top-gap">
+          <button id="draft-resume-btn" class="primary" type="button">继续录制下一题</button>
+          <button id="draft-recap-btn" class="ghost" type="button">用已录的题开始复盘</button>
+          <button id="draft-discard-btn" class="ghost" type="button">放弃草稿</button>
         </div>
       </section>
 
@@ -118,6 +134,7 @@
           <span class="sub" style="margin:0; flex:1 1 240px;">Part 1/2 录制全程 0 Token；Part 3 可选动态追问，录完再统一诊断。</span>
           <button id="start-exam-btn" class="primary big-start-btn" type="button">开始脱稿首录</button>
         </div>
+        <p id="practice-line" class="stat-line"></p>
         <p id="home-status" class="sub" role="status"></p>
       </section>
     </section>
@@ -244,6 +261,7 @@
             <div class="row space-between">
               <button id="exam-rec-btn" class="primary rec-main-btn" type="button">开始录音作答</button>
               <div class="row">
+                <button id="exam-recap-btn" type="button" hidden>用已录的题开始复盘</button>
                 <button id="exam-rerecord-btn" type="button" hidden>重录本题</button>
                 <button id="exam-next-btn" type="button" disabled>下一题</button>
               </div>
@@ -258,8 +276,8 @@
         <!-- 先自听再提交确认区 -->
         <div id="exam-review-stage" class="top-gap" hidden>
           <div class="review-notice">
-            <strong>全部题目已录完</strong>
-            <p class="sub">建议先花 1 分钟自己回听 1–2 段录音，感受停顿、用词和是否正面回答，再提交整轮 AI 诊断。</p>
+            <strong id="review-notice-title">全部题目已录完</strong>
+            <p class="sub">建议先花 1 分钟自己回听 1–2 段录音，感受停顿、用词和是否正面回答，再提交整轮 AI 诊断。只录了 1 题也可以直接提交，碎片时间同样算一轮。</p>
           </div>
           <div id="self-listen-list" class="self-listen-list top-gap"></div>
           <div class="cta-row top-gap">
@@ -449,6 +467,16 @@
       <div class="row space-between top-gap">
         <button id="clear-stats-btn" class="ghost" type="button">清空本机记忆</button>
         <a class="button" href="../ielts-speaking/">去「一天一点」练跟读</a>
+      </div>
+
+      <div class="backup-row top-gap-sm">
+        <div class="row">
+          <button id="export-backup-btn" class="ghost" type="button">导出数据备份 (.json)</button>
+          <button id="import-backup-btn" class="ghost" type="button">导入并合并备份</button>
+          <input id="backup-file-input" type="file" accept="application/json,.json" hidden>
+        </div>
+        <p id="backup-status" class="sub" role="status"></p>
+        <p class="sub">备份只含学习画像、错因、历史逐字稿与待复测表达，不含录音；换浏览器或清缓存前导出一份即可。</p>
       </div>
     </div>
   </dialog>
