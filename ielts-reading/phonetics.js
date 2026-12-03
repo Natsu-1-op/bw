@@ -244,7 +244,15 @@
     "dictate": "dɪkˈteɪt",
     "draw inspiration from": "drɔː ˌɪnspəˈreɪʃən frɒm",
     "predetermined": "ˌpriːdɪˈtɜːmɪnd",
-    "collectively known as": "kəˈlektɪvli nəʊn æz"
+    "collectively known as": "kəˈlektɪvli nəʊn æz",
+    "aquatic": "əˈkwætɪk",
+    "delegate": "ˈdelɪɡət",
+    "perceived": "pəˈsiːvd",
+    "integrator": "ˈɪntɪɡreɪtə",
+    "draw on": "drɔː ɒn",
+    "traverse": "trəˈvɜːs",
+    "limb": "lɪm",
+    "initial": "ɪˈnɪʃəl"
   };
 
   function fallback(term) {
