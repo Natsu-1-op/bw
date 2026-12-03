@@ -2,6 +2,33 @@
 
 (() => {
   const el = id => document.getElementById(id);
+
+  // 轻量提示条：用于模型/录音等在当前视图看不到状态栏时的一次性反馈
+  let toastTimer = null;
+  function showToast(message, tone = 'info') {
+    const text = String(message || '').trim();
+    if (!text) return;
+    let box = el('app-toast');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'app-toast';
+      box.className = 'toast';
+      box.setAttribute('role', 'status');
+      box.setAttribute('aria-live', 'polite');
+      document.body.appendChild(box);
+    }
+    box.textContent = text;
+    const toneClass = tone === 'error' ? ' toast--error' : '';
+    // 已经在显示时保持 show，避免重复触发时闪一下
+    box.className = 'toast' + toneClass + (box.classList.contains('show') ? ' show' : '');
+    requestAnimationFrame(() => box.classList.add('show'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => box.classList.remove('show'), 3200);
+  }
+
+  // 模型返回的数组可能混入 null / 非对象，统一过滤后再渲染
+  const safeList = value => (Array.isArray(value) ? value.filter(item => item && typeof item === 'object') : []);
+
   const KEY_SESSION = 'ielts_speaking_gemini_key';
   const KEY_LOCAL = 'ielts_speaking_gemini_key_local';
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
@@ -264,6 +291,10 @@
 
   async function restoreStudioSnapshot(snap, persistAsActive = true) {
     if (!snap || !snap.diagnosis) return;
+    stopSpeaking();
+    stopWarmupTimer();
+    stopP2PrepTimer();
+    if (state.recorder) stopRecorder(true);
     clearRoundMemoryUrls();
     state.examMode = snap.examMode || 'part1';
     state.examTitle = snap.examTitle || '历史复盘';
@@ -576,6 +607,15 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  // 历史记录里 topicTitle 本身可能已带「PART1 · 」前缀，避免导出/列表重复拼接
+  function sessionTitle(ses) {
+    const mode = String(ses?.part || '').toUpperCase();
+    const title = String(ses?.topicTitle || '').trim();
+    if (!title) return mode;
+    const compact = value => String(value || '').toUpperCase().replace(/\s+/g, '');
+    return compact(title).startsWith(compact(mode)) ? title : `${mode} · ${title}`;
+  }
+
   function pickMimeType() {
     if (typeof MediaRecorder === 'undefined') return '';
     const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
@@ -781,7 +821,7 @@
     el('wu-back-stage').hidden = true;
     el('wu-done-stage').hidden = true;
     el('wu-audio').hidden = true;
-    el('wu-audio').src = '';
+    el('wu-audio').removeAttribute('src');
 
     const pct = Math.round(((state.wuIndex + 1) / items.length) * 100);
     el('wu-progress-fill').style.width = `${pct}%`;
@@ -887,6 +927,7 @@
 
   function flipWarmupCard() {
     stopWarmupTimer();
+    if (state.recorder && state.recordingTarget?.type === 'warmup') stopRecorder(false);
     const item = getWarmupItems()[state.wuIndex];
     if (!item) return;
     el('wu-safe-en').textContent = `6.0 安全句：${item.safeEn || ''}`;
@@ -1015,6 +1056,9 @@
 
   function startExamSession() {
     unlockSpeech();
+    stopWarmupTimer();
+    stopSpeaking();
+    if (state.recorder) stopRecorder(true);
     clearRoundMemoryUrls();
     const queue = buildQuestionQueue();
     if (!queue.length) {
@@ -1232,6 +1276,9 @@
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
       const ctx = new Ctx();
+      if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+        ctx.resume().catch(() => {});
+      }
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 256;
@@ -1272,8 +1319,16 @@
     el('vol-bar').style.width = '0%';
   }
 
+  function reportRecError(target, message) {
+    if (!message) return;
+    if (target?.type === 'exam') el('exam-status').textContent = message;
+    else if (target?.type === 'sos') el('sos-status').textContent = message;
+    else showToast(message, 'error');
+  }
+
+  let recStarting = false;
   async function startRecorder(target) {
-    if (state.busy || state.recorder) return;
+    if (state.busy || state.recorder || recStarting) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       alert('当前浏览器不支持录音，请在 Safari / Chrome 中通过 HTTPS 访问。');
       return;
@@ -1286,8 +1341,10 @@
       if (curItem && curItem.part === 'part2' && !curItem.isFollowUp) {
         curItem.p2Notes = el('p2-notes-input').value.trim();
       }
+      el('exam-status').textContent = '正在请求麦克风权限…';
     }
 
+    recStarting = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = pickMimeType();
@@ -1373,7 +1430,9 @@
     } catch (err) {
       releaseMic();
       resetAllRecordingUIs();
-      el('exam-status').textContent = '无法打开麦克风，请检查浏览器权限。';
+      reportRecError(target, '无法打开麦克风，请检查浏览器录音权限后重试。');
+    } finally {
+      recStarting = false;
     }
   }
 
@@ -1403,6 +1462,8 @@
           nextItem.question = fuText;
           nextItem.blob = null;
           nextItem.audioUrl = '';
+          nextItem.audioKey = '';
+          nextItem.durationSec = 0;
         } else {
           state.queue.splice(idx + 1, 0, {
             qIndex: idx + 2,
@@ -1639,7 +1700,7 @@
     data.profile.errorPatterns.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
     data.profile.errorPatterns = data.profile.errorPatterns.slice(0, MAX_PATTERNS);
 
-    const perQ = Array.isArray(diag?.perQuestion) ? diag.perQuestion : [];
+    const perQ = safeList(diag?.perQuestion);
     const totalDur = recorded.reduce((acc, q) => acc + q.durationSec, 0);
     const unclearCount = perQ.reduce((acc, pq) => acc + (String(pq.transcript || '').match(/\[unclear\]/gi) || []).length, 0);
 
@@ -1674,8 +1735,8 @@
           audioKey: item.audioKey
         };
       }),
-      fixes: Array.isArray(diag?.fixes) ? diag.fixes : [],
-      keepGood: Array.isArray(diag?.keepGood) ? diag.keepGood : [],
+      fixes: safeList(diag?.fixes),
+      keepGood: safeList(diag?.keepGood),
       p2Outline: diag?.p2Outline || null,
       p2PolishedRef: diag?.p2PolishedRef || '',
       bandSnapshot: diag?.bandSnapshot || {},
@@ -1688,7 +1749,7 @@
 
   // View 3: Studio Rendering
   function getSortedFixes() {
-    const raw = Array.isArray(state.diagnosis?.fixes) ? state.diagnosis.fixes : [];
+    const raw = safeList(state.diagnosis?.fixes);
     return raw
       .map((fx, origIdx) => ({ fx, origIdx, key: String(fx.id || origIdx) }))
       .sort((a, b) => {
@@ -1820,7 +1881,7 @@
     const sortedFixes = getSortedFixes().map((item, i) => ({ ...item, displayNum: i + 1 }));
 
     // Verbatim list
-    const perQ = Array.isArray(diag.perQuestion) ? diag.perQuestion : [];
+    const perQ = safeList(diag.perQuestion);
     let alertCount = 0;
     const activeItems = state.queue.filter(q => q.blob || q.audioKey || perQ.some(p => Number(p.qIndex) === q.qIndex));
     const vNodes = activeItems.map(item => {
@@ -1918,7 +1979,7 @@
 
   function renderFixesSection() {
     const sorted = getSortedFixes().map((item, i) => ({ ...item, displayNum: i + 1 }));
-    const keepGood = Array.isArray(state.diagnosis?.keepGood) ? state.diagnosis.keepGood : [];
+    const keepGood = safeList(state.diagnosis?.keepGood);
     const mustCount = sorted.filter(x => x.fx.priority === 'must_fix').length;
 
     el('filter-all-btn').textContent = `全部 (${sorted.length})`;
@@ -1927,6 +1988,9 @@
     el('filter-all-btn').classList.toggle('active', state.fixFilter === 'all');
     el('filter-must-btn').classList.toggle('active', state.fixFilter === 'must');
     el('filter-good-btn').classList.toggle('active', state.fixFilter === 'good');
+    el('filter-all-btn').setAttribute('aria-selected', state.fixFilter === 'all' ? 'true' : 'false');
+    el('filter-must-btn').setAttribute('aria-selected', state.fixFilter === 'must' ? 'true' : 'false');
+    el('filter-good-btn').setAttribute('aria-selected', state.fixFilter === 'good' ? 'true' : 'false');
 
     const list = el('fixes-list');
     const goodList = el('keepgood-list');
@@ -2188,7 +2252,7 @@
         text: buildDiagnosisPrompt({ mode, title, knownFacts, existingErrors, hasPart2 })
       }];
 
-      const oldPerQ = Array.isArray(state.diagnosis?.perQuestion) ? state.diagnosis.perQuestion : [];
+      const oldPerQ = safeList(state.diagnosis?.perQuestion);
       for (const t of turns) {
         let blob = t.blob || null;
         if (!blob && t.audioKey) {
@@ -2221,7 +2285,7 @@
         const freshData = loadData();
         const targetSes = freshData.sessions.find(s => s.id === sessionObj.id);
         if (targetSes) {
-          const perQ = Array.isArray(diag?.perQuestion) ? diag.perQuestion : [];
+          const perQ = safeList(diag?.perQuestion);
           targetSes.turns = targetSes.turns.map(t => {
             const pq = perQ.find(x => Number(x.qIndex) === Number(t.qIndex)) || {};
             return {
@@ -2233,8 +2297,8 @@
               timingNote: pq.timingNote || ''
             };
           });
-          targetSes.fixes = Array.isArray(diag?.fixes) ? diag.fixes : [];
-          targetSes.keepGood = Array.isArray(diag?.keepGood) ? diag.keepGood : [];
+          targetSes.fixes = safeList(diag?.fixes);
+          targetSes.keepGood = safeList(diag?.keepGood);
           targetSes.p2Outline = diag?.p2Outline || null;
           targetSes.p2PolishedRef = diag?.p2PolishedRef || '';
           targetSes.bandSnapshot = diag?.bandSnapshot || {};
@@ -2261,8 +2325,8 @@
           const freshData = loadData();
           const targetSes = freshData.sessions.find(s => s.id === state.activeSessionId);
           if (targetSes) {
-            targetSes.fixes = Array.isArray(diag?.fixes) ? diag.fixes : [];
-            targetSes.keepGood = Array.isArray(diag?.keepGood) ? diag.keepGood : [];
+            targetSes.fixes = safeList(diag?.fixes);
+            targetSes.keepGood = safeList(diag?.keepGood);
             targetSes.p2Outline = diag?.p2Outline || null;
             targetSes.p2PolishedRef = diag?.p2PolishedRef || '';
             targetSes.bandSnapshot = diag?.bandSnapshot || {};
@@ -2275,11 +2339,17 @@
       }
       renderMemoryDrawer();
       if (statusEl) statusEl.textContent = '已按新标准重评完成';
+      if (!isCurrentStudio) showToast('已完成按新标准重评，正在打开精修台');
+      return true;
     } catch (err) {
       if (statusEl) statusEl.textContent = `重评失败：${err.message}`;
+      if (!isCurrentStudio) showToast(`重评失败：${err.message}`, 'error');
+      return false;
     } finally {
       state.busy = false;
       el('studio-reeval-btn').disabled = false;
+      // 重评期间 renderStudioView 里会把 AI 验收按钮按 busy 禁用，这里恢复真实可用状态
+      renderABSection();
     }
   }
 
@@ -2383,7 +2453,16 @@
       return card;
     });
 
-    list.replaceChildren(...cards);
+    if (cards.length) {
+      list.replaceChildren(...cards);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'sub';
+      empty.textContent = state.queue.length
+        ? '本轮没有可回放的首录音频（本地录音超过 7 天或 40 条会自动清理），可回考场台重新录一轮再来做二录对比。'
+        : '还没有本轮练习记录，先完成一轮脱稿首录吧。';
+      list.replaceChildren(empty);
+    }
     const hasAnyB = Object.values(state.abTakes).some(t => t.blob);
     el('ai-verify-b-btn').disabled = !hasAnyB || state.busy;
   }
@@ -2402,8 +2481,8 @@
     el('ab-verify-status').textContent = `正在打包 ${bEntries.length} 段二录进行 AI 对比验收…`;
 
     try {
-      const fixes = state.diagnosis?.fixes || [];
-      const perQ = state.diagnosis?.perQuestion || [];
+      const fixes = safeList(state.diagnosis?.fixes);
+      const perQ = safeList(state.diagnosis?.perQuestion);
       const parts = [{
         text: [
           'Batch verification comparing candidate Take B re-recordings against Take A baseline.',
@@ -2758,7 +2837,7 @@
       const sum = document.createElement('summary');
       sum.className = 'panel-summary';
       const left = document.createElement('span');
-      left.textContent = `${formatDateTime(ses.createdAt)} · ${String(ses.part || '').toUpperCase()} · ${ses.topicTitle || ''}`;
+      left.textContent = `${formatDateTime(ses.createdAt)} · ${sessionTitle(ses)}`;
       const right = document.createElement('span');
       right.className = 'badge';
       right.textContent = `${(ses.turns || []).length} 题`;
@@ -2873,8 +2952,14 @@
       reevalBtn.type = 'button';
       reevalBtn.textContent = '按新标准重评';
       reevalBtn.addEventListener('click', async () => {
-        el('memory-dialog').close();
+        const original = reevalBtn.textContent;
+        reevalBtn.disabled = true;
+        reevalBtn.textContent = '重评中…';
         await reEvaluateSession(ses, false);
+        reevalBtn.disabled = false;
+        reevalBtn.textContent = original;
+        // 无论成败都收起抽屉：成功会直接打开精修台，失败则由提示条给出原因
+        el('memory-dialog').close();
       });
 
       reopenRow.append(reopenBtn, reevalBtn);
@@ -2899,7 +2984,7 @@
 
     const latest = data.sessions[0];
     if (latest) {
-      lines.push(`## 本次练考：${String(latest.part || '').toUpperCase()} · ${latest.topicTitle || ''}`);
+      lines.push(`## 本次练考：${sessionTitle(latest)}`);
       const bs = latest.bandSnapshot || {};
       if (bs.fc || bs.lr || bs.gra || bs.p || bs.summary) {
         lines.push(
@@ -2923,16 +3008,16 @@
       if (!el('ab-overall-summary').hidden && el('ab-overall-summary').textContent) {
         lines.push('', `- **${el('ab-overall-summary').textContent}**`);
       }
-      if ((latest.fixes || []).length) {
+      if (safeList(latest.fixes).length) {
         lines.push('', '### 逐句精修清单');
-        for (const fx of latest.fixes) {
+        for (const fx of safeList(latest.fixes)) {
           const pri = fx.priority === 'must_fix' ? '必改硬伤' : '建议升级';
           lines.push(`- **[${pri}] ${fx.category}**（Q${fx.qIndex}）：\`${fx.originalQuote}\` → 6.0 \`${fx.safeEn}\` / 6.5+ \`${fx.upgradeEn || ''}\`（${fx.problemZh}）`);
         }
       }
-      if ((latest.keepGood || []).length) {
+      if (safeList(latest.keepGood).length) {
         lines.push('', '### 好句留用');
-        for (const kg of latest.keepGood) {
+        for (const kg of safeList(latest.keepGood)) {
           lines.push(`- **Q${kg.qIndex || 1}**：\`${kg.quote}\`（${kg.whyGoodZh}）`);
         }
       }
@@ -3145,6 +3230,12 @@
     stopP2PrepTimer();
     el('p2-timer-label').textContent = '准备结束，请开始录音独白！';
   });
+  el('p2-notes-input').addEventListener('input', () => {
+    const item = state.queue[state.currentIdx];
+    if (item && item.part === 'part2' && !item.isFollowUp) {
+      item.p2Notes = el('p2-notes-input').value;
+    }
+  });
 
   el('exam-rec-btn').addEventListener('click', () => {
     if (state.recorder && state.recordingTarget?.type === 'exam') stopRecorder(false);
@@ -3209,8 +3300,8 @@
     else startRecorder({ type: 'warmup' });
   });
   el('wu-flip-btn').addEventListener('click', flipWarmupCard);
-  el('wu-fail-btn').addEventListener('click', () => markWarmupCard('fail'));
-  el('wu-pass-btn').addEventListener('click', () => markWarmupCard('pass'));
+  el('wu-fail-btn').addEventListener('click', () => markWarmupCard(false));
+  el('wu-pass-btn').addEventListener('click', () => markWarmupCard(true));
   el('wu-to-exam-btn').addEventListener('click', () => {
     unlockSpeech();
     startExamSession();
@@ -3270,6 +3361,35 @@
   // API Call D: Bottom SOS Drawer (Paraphrase-first Chinese help)
   let sosData = null;
   let sosLevel = 1;
+  let sosQIdx = null;
+
+  function resetSosPanel() {
+    sosData = null;
+    sosLevel = 1;
+    el('sos-result').hidden = true;
+    el('sos-status').textContent = '';
+    el('sos-text').value = '';
+    el('sos-l1').textContent = '';
+    el('sos-l2').textContent = '';
+    el('sos-l3-safe').textContent = '';
+    el('sos-l3-up').textContent = '';
+    el('sos-l2-box').hidden = true;
+    el('sos-l3-box').hidden = true;
+    el('sos-unlock-l2-btn').hidden = false;
+    el('sos-unlock-l3-btn').hidden = true;
+    el('sos-save-btn').disabled = false;
+    el('sos-save-btn').textContent = '存为待复测表达';
+  }
+
+  function openSosDialog() {
+    if (sosQIdx !== state.currentIdx) {
+      resetSosPanel();
+      sosQIdx = state.currentIdx;
+    }
+    el('sos-dialog').showModal();
+    // 手机端不主动聚焦，避免一打开抽屉就弹起键盘挡住内容
+    if (window.matchMedia('(min-width: 601px)').matches) el('sos-text').focus();
+  }
 
   function renderSosLevels() {
     if (!sosData) return;
@@ -3329,10 +3449,7 @@
     }
   }
 
-  el('open-sos-btn').addEventListener('click', () => {
-    el('sos-dialog').showModal();
-    el('sos-text').focus();
-  });
+  el('open-sos-btn').addEventListener('click', openSosDialog);
   el('close-sos-btn').addEventListener('click', () => el('sos-dialog').close());
   el('sos-rec-btn').addEventListener('click', () => {
     if (state.recorder && state.recordingTarget?.type === 'sos') stopRecorder(false);
@@ -3370,6 +3487,13 @@
 
   if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
     window.speechSynthesis.addEventListener('voiceschanged', () => {});
+  }
+
+  // 点击遮罩（dialog 自身区域）即可关闭弹窗，手机上比找「关闭」更顺手
+  for (const dlg of document.querySelectorAll('dialog.modal-dialog')) {
+    dlg.addEventListener('click', event => {
+      if (event.target === dlg) dlg.close();
+    });
   }
 
   refreshKeyUi();
