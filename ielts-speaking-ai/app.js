@@ -75,7 +75,7 @@
     }
     if (key) {
       el('api-key').value = key;
-      el('key-badge').textContent = key.startsWith('AQ.') ? '已保存（Vertex Express）' : '已保存（仅本标签页）';
+      el('key-badge').textContent = '已保存（仅本标签页）';
       el('key-badge').className = 'badge ok';
       if (autoCollapse) el('key-panel').open = false;
     } else {
@@ -161,14 +161,27 @@
     return JSON.parse(cleaned);
   }
 
+  async function fetchWithTimeout(url, options, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      return await fetch(url, { ...options, signal: controller.signal });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('请求超时（未收到 Google 服务器响应），请检查代理/VPN 是否放行 googleapis.com 后重试。');
+      }
+      throw new Error(`网络连接失败（Failed to fetch）：请检查当前代理/VPN 是否覆盖 generativelanguage.googleapis.com，或是否给 Key 设了不匹配的网站域名限制。`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function callGemini({ parts, systemInstruction, temperature = 0.3, timeoutMs = 45000 }) {
     const key = getApiKey();
     if (!key) throw new Error('请先在上方填写并保存 Gemini API Key。');
     const model = getModel();
-    const isVertexExpress = key.startsWith('AQ.');
-    const url = isVertexExpress
-      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
-      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const aiStudioUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const vertexUrl = `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
       contents: [{ role: 'user', parts }],
       generationConfig: {
@@ -179,30 +192,20 @@
     if (systemInstruction) {
       body.systemInstruction = { parts: [{ text: systemInstruction }] };
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let res;
-    try {
-      res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': key
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal
-      });
-    } catch (err) {
-      if (err && err.name === 'AbortError') {
-        throw new Error('请求超时（未收到 Google 服务器响应），请检查代理/VPN 或网络连通性后重试。');
-      }
-      if (isVertexExpress) {
-        throw new Error('网络请求被拦截或无法连通（AQ. 开头的 Vertex Express Key 可能受浏览器 CORS 限制，建议改用 aistudio.google.com/apikey 生成 AIza... 开头的 Key）。');
-      }
-      throw new Error(`网络请求失败（请检查代理网络或 Key 域名限制）：${err?.message || err}`);
-    } finally {
-      clearTimeout(timer);
+    const reqOptions = {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': key
+      },
+      body: JSON.stringify(body)
+    };
+
+    let res = await fetchWithTimeout(aiStudioUrl, reqOptions, timeoutMs);
+    if (!res.ok && key.startsWith('AQ.') && [400, 401, 403, 404].includes(res.status)) {
+      res = await fetchWithTimeout(vertexUrl, reqOptions, timeoutMs);
     }
+
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = data?.error?.message || `HTTP ${res.status}`;
@@ -866,9 +869,7 @@
     const btn = el('test-key-btn');
     btn.disabled = true;
     btn.textContent = '测试中…';
-    el('key-status').textContent = getApiKey().startsWith('AQ.')
-      ? '检测到 AQ. 开头（Vertex AI Express Key），正在测试连接…'
-      : '正在测试连接 Gemini API…';
+    el('key-status').textContent = '正在测试连接 Gemini API…';
     try {
       const res = await callGemini({
         parts: [{ text: 'Reply strictly with JSON {"ok":true}' }],
