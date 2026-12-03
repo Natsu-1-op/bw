@@ -527,6 +527,10 @@
     setBusy(true, '正在上传语音并由 Gemini Flash 逐字识别与生成追问…');
     try {
       const base64 = await blobToBase64(blob);
+      const candidateCount = state.turns.filter(t => t.role === 'candidate').length + 1;
+      const remainingQuestions = state.topic?.questions
+        ? state.topic.questions.filter(q => q !== state.currentQuestion && !state.turns.some(t => t.text === q))
+        : (state.topic?.followUp ? [state.topic.followUp] : []);
       const historyText = state.turns
         .map(t => (t.role === 'examiner' ? `Examiner: ${t.text}` : `Candidate: ${t.transcript}`))
         .join('\n');
@@ -535,14 +539,16 @@
         state.currentQuestion,
         state.part === 'part2' && state.topic?.bullets ? `Cue bullets: ${state.topic.bullets.join('; ')}` : '',
         historyText ? `Previous conversation:\n${historyText}` : '',
+        remainingQuestions.length ? `Unused topic questions for natural transition if needed:\n- ${remainingQuestions.join('\n- ')}` : '',
+        `Candidate answer number in this round: ${candidateCount}.`,
         'Listen to the attached candidate audio and respond ONLY with a JSON object with keys:',
         '- "transcript": STRICTLY VERBATIM transcription of the candidate audio. Preserve ALL grammar errors, incomplete sentences, false starts, repetitions, filler words (um, uh), and any Chinese words spoken. NEVER fix or polish their English. Mark genuinely unintelligible segments as [unclear].',
         '- "unclear_count": integer count of [unclear] markers in transcript.',
-        '- "examiner_reply": natural, concise IELTS examiner follow-up question (1-2 short sentences max) reacting specifically to what the candidate just said. Keep it spoken and natural.'
+        '- "examiner_reply": You MUST ask the candidate a clear question ending with a question mark ("?"). Never respond with only a statement or acknowledgement like "Ah, I see. So you are willing to...". Either acknowledge briefly (max 4 words) and ask 1 specific follow-up question reacting to what they just said, OR after 2 turns on the same point smoothly ask the next unused topic question from the list above.'
       ].filter(Boolean).join('\n\n');
 
       const result = await callGemini({
-        systemInstruction: 'You are a supportive yet realistic IELTS Speaking examiner and strict verbatim transcriber. Accuracy of verbatim transcription is critical: never silently correct candidate mistakes.',
+        systemInstruction: 'You are a supportive yet realistic IELTS Speaking examiner and strict verbatim transcriber. Accuracy of verbatim transcription is critical: never silently correct candidate mistakes. Your examiner_reply MUST ALWAYS end with an explicit question ("?") for the candidate to answer next.',
         parts: [
           { text: prompt },
           { inlineData: { mimeType, data: base64 } }
@@ -552,7 +558,13 @@
 
       const transcript = String(result.transcript || '').trim();
       const unclearCount = Number(result.unclear_count) || (transcript.match(/\[unclear\]/gi) || []).length;
-      const reply = String(result.examiner_reply || 'Could you tell me a little more about that?').trim();
+      let reply = String(result.examiner_reply || '').trim();
+      if (!reply) {
+        reply = remainingQuestions[0] || 'Could you tell me a little more about that?';
+      } else if (!reply.includes('?')) {
+        const nextPrompt = remainingQuestions[0] || 'Could you give me an example or explain why?';
+        reply = `${reply} ${nextPrompt}`;
+      }
 
       appendCandidateTurn({ audioUrl, durationSec, transcript, unclearCount });
       state.currentQuestion = reply;
