@@ -771,6 +771,7 @@
       el('wu-progress-fill').style.width = '100%';
       el('wu-step-text').textContent = `${items.length} / ${items.length}`;
       el('wu-type-badge').textContent = '热身完成';
+      el('wu-type-badge').className = 'badge ok';
       el('wu-error-tag').textContent = '';
       return;
     }
@@ -792,7 +793,8 @@
 
     const kind = item.type || 'legacy';
     if (kind === 'repair') {
-      el('wu-type-badge').textContent = '🔥 原错急救';
+      el('wu-type-badge').textContent = '原错急救';
+      el('wu-type-badge').className = 'badge err-badge';
       const hint = document.createElement('p');
       hint.className = 'sub';
       hint.style.margin = '0';
@@ -821,7 +823,8 @@
       box.append(hint, brokenP);
       startWarmupTimer(item.timeLimitSec || 8);
     } else if (kind === 'rapid_qa') {
-      el('wu-type-badge').textContent = '⚡ 15s 快问';
+      el('wu-type-badge').textContent = '15s 快问';
+      el('wu-type-badge').className = 'badge accent';
       const hint = document.createElement('p');
       hint.className = 'sub';
       hint.style.margin = '0';
@@ -852,7 +855,8 @@
       speakEnglish(item.questionEn, true);
       startWarmupTimer(item.timeLimitSec || 15);
     } else if (kind === 'paraphrase') {
-      el('wu-type-badge').textContent = '🔄 绕述挑战';
+      el('wu-type-badge').textContent = '绕述挑战';
+      el('wu-type-badge').className = 'badge warn-badge';
       const hint = document.createElement('p');
       hint.className = 'sub';
       hint.style.margin = '0';
@@ -872,6 +876,7 @@
       startWarmupTimer(item.timeLimitSec || 10);
     } else {
       el('wu-type-badge').textContent = '旧错唤醒';
+      el('wu-type-badge').className = 'badge';
       const zhP = document.createElement('p');
       zhP.className = 'question-text';
       zhP.textContent = item.promptZh || '';
@@ -1078,6 +1083,19 @@
     el('pace-green-zone').style.width = `${greenWidth}%`;
     const fill = el('pace-fill');
     fill.style.width = `${fillPct}%`;
+
+    // 刻度标注：目标起步 / 目标上限 / 超时提醒
+    const ticksEl = el('pace-ticks');
+    if (ticksEl) {
+      const marks = [...new Set([minSec, maxSec, warnSec])];
+      ticksEl.replaceChildren(...marks.map(mark => {
+        const sp = document.createElement('span');
+        sp.className = 'pace-tick' + (mark === warnSec ? ' warn' : '');
+        sp.style.left = `${Math.min(100, (mark / scaleMax) * 100)}%`;
+        sp.textContent = `${mark}s`;
+        return sp;
+      }));
+    }
 
     const hint = el('pace-hint');
     if (sec === 0) {
@@ -1472,7 +1490,7 @@
     });
     const wuBtn = el('wu-rec-btn');
     if (wuBtn) {
-      wuBtn.textContent = '🎙️ 试说对比';
+      wuBtn.textContent = '试说录音（可选）';
       wuBtn.classList.remove('recording');
     }
   }
@@ -1822,7 +1840,7 @@
       badges.className = 'row';
       const dirBadge = document.createElement('span');
       dirBadge.className = directOk ? 'badge ok' : 'badge err-badge';
-      dirBadge.textContent = directOk ? '正面回答 ✓' : '偏题未正面答';
+      dirBadge.textContent = directOk ? '正面回答' : '偏题未正面答';
       badges.appendChild(dirBadge);
       if (isOver) {
         const timeBadge = document.createElement('span');
@@ -1884,14 +1902,28 @@
     return div;
   }
 
+  function makeLadderLabel(text) {
+    const sp = document.createElement('span');
+    sp.className = 'ladder-label';
+    sp.textContent = text;
+    return sp;
+  }
+
+  function makeLadderText(text) {
+    const p = document.createElement('p');
+    p.className = 'ladder-text';
+    p.textContent = text;
+    return p;
+  }
+
   function renderFixesSection() {
     const sorted = getSortedFixes().map((item, i) => ({ ...item, displayNum: i + 1 }));
     const keepGood = Array.isArray(state.diagnosis?.keepGood) ? state.diagnosis.keepGood : [];
     const mustCount = sorted.filter(x => x.fx.priority === 'must_fix').length;
 
     el('filter-all-btn').textContent = `全部 (${sorted.length})`;
-    el('filter-must-btn').textContent = `只看必改硬伤 🔴 (${mustCount})`;
-    el('filter-good-btn').textContent = `好句留用 🟢 (${keepGood.length})`;
+    el('filter-must-btn').textContent = `只看必改硬伤 (${mustCount})`;
+    el('filter-good-btn').textContent = `好句留用 (${keepGood.length})`;
     el('filter-all-btn').classList.toggle('active', state.fixFilter === 'all');
     el('filter-must-btn').classList.toggle('active', state.fixFilter === 'must');
     el('filter-good-btn').classList.toggle('active', state.fixFilter === 'good');
@@ -1928,10 +1960,11 @@
       const qItem = state.queue.find(q => Number(q.qIndex) === Number(fx.qIndex));
       const count = state.drillCounts[key] ?? state.drillCounts[origIdx] ?? 0;
       const isMust = fx.priority === 'must_fix';
+      const isDone = count >= 3;
 
       const card = document.createElement('div');
       card.id = `fix-card-${key}`;
-      card.className = `fix-card ${isMust ? 'must-fix' : 'upgrade-fix'}`;
+      card.className = `fix-card ${isMust ? 'must-fix' : 'upgrade-fix'}${isDone ? ' is-done' : ''}`;
 
       const head = document.createElement('div');
       head.className = 'row space-between';
@@ -1939,46 +1972,57 @@
       title.textContent = `#${displayNum} · 对应 Q${fx.qIndex || 1}`;
       const badges = document.createElement('div');
       badges.className = 'row';
+
       const priBadge = document.createElement('span');
-      priBadge.className = isMust ? 'badge err-badge' : 'badge warn-badge';
-      priBadge.textContent = isMust ? '🔴 必改硬伤' : '🟡 建议升级';
+      priBadge.className = `status-pill ${isMust ? 'must' : 'up'}`;
+      const priDot = document.createElement('span');
+      priDot.className = `dot-6 ${isMust ? 'must' : 'up'}`;
+      priBadge.append(priDot, document.createTextNode(isMust ? '必改硬伤' : '建议升级'));
+
       const cat = document.createElement('span');
-      cat.className = 'badge accent';
+      cat.className = 'badge';
       cat.textContent = fx.category || '核心改进';
       badges.append(priBadge, cat);
       head.append(title, badges);
 
-      const bad = document.createElement('p');
-      bad.className = 'quote-bad';
-      if (fx.fullSentence) {
-        bad.appendChild(document.createTextNode('原句：'));
-        const spanWrap = document.createElement('span');
-        renderHighlightedText(spanWrap, fx.fullSentence, fx.originalQuote);
-        bad.appendChild(spanWrap);
-      } else {
-        bad.textContent = `原话：${fx.originalQuote || '（见逐字稿）'}`;
-      }
+      // 三层视觉阶梯：原句 → 6.0 → 6.5+
+      const ladder = document.createElement('div');
+      ladder.className = 'fix-ladder';
 
+      const badStep = document.createElement('div');
+      badStep.className = 'ladder-step bad';
+      badStep.appendChild(makeLadderLabel('原句'));
+      const badText = document.createElement('p');
+      badText.className = 'ladder-text';
+      if (fx.fullSentence) {
+        renderHighlightedText(badText, fx.fullSentence, fx.originalQuote);
+      } else {
+        badText.textContent = fx.originalQuote || '（见逐字稿）';
+      }
+      badStep.appendChild(badText);
       const prob = document.createElement('p');
+      prob.className = 'sub';
       prob.style.margin = '0';
       prob.textContent = `错因：${fx.problemZh || ''}`;
+      badStep.appendChild(prob);
 
-      const safe = document.createElement('p');
-      safe.className = 'quote-safe';
-      safe.textContent = `6.0 保底安全句：${fx.safeEn || ''}`;
+      const safeStep = document.createElement('div');
+      safeStep.className = 'ladder-step safe';
+      safeStep.append(makeLadderLabel('6.0 安全句'), makeLadderText(fx.safeEn || ''));
 
-      const up = document.createElement('p');
-      up.className = 'quote-up';
-      up.textContent = `6.5+ 升级句：${fx.upgradeEn || ''}`;
+      const upStep = document.createElement('div');
+      upStep.className = 'ladder-step up';
+      upStep.append(makeLadderLabel('6.5+ 升级句'), makeLadderText(fx.upgradeEn || ''));
 
-      card.append(head, bad, prob);
+      ladder.append(badStep, safeStep, upStep);
+      card.append(head, ladder);
+
       if (qItem?.audioUrl) {
         const audio = document.createElement('audio');
         audio.controls = true;
         audio.src = qItem.audioUrl;
         card.appendChild(audio);
       }
-      card.append(safe, up);
 
       if (fx.stressHint) {
         const stress = document.createElement('p');
@@ -2000,20 +2044,34 @@
       spUp.textContent = '读升级句';
       spUp.addEventListener('click', () => speakEnglish(fx.upgradeEn, true));
 
-      const drillBtn = document.createElement('button');
-      drillBtn.type = 'button';
-      drillBtn.className = 'drill-btn' + (count >= 3 ? ' done' : '');
-      drillBtn.textContent = count >= 3 ? '已定型 3/3 ✓' : `口腔定型 ${count}/3`;
-      drillBtn.addEventListener('click', () => {
-        state.drillCounts[key] = Math.min(3, count + 1);
-        saveActiveStudio();
-        renderFixesSection();
-      });
+      // 3 颗可逐个点亮的圆形打卡点
+      const drill = document.createElement('div');
+      drill.className = 'drill-dots';
+      drill.setAttribute('role', 'group');
+      drill.setAttribute('aria-label', '口腔定型打卡');
+      for (let i = 0; i < 3; i += 1) {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'drill-dot' + (i < count ? ' on' : '');
+        dot.title = `第 ${i + 1} 次打卡`;
+        dot.setAttribute('aria-label', `第 ${i + 1} 次口腔定型打卡`);
+        dot.setAttribute('aria-pressed', i < count ? 'true' : 'false');
+        dot.addEventListener('click', () => {
+          state.drillCounts[key] = i + 1;
+          saveActiveStudio();
+          renderFixesSection();
+        });
+        drill.appendChild(dot);
+      }
+      const drillLabel = document.createElement('span');
+      drillLabel.className = 'drill-label' + (isDone ? ' done' : '');
+      drillLabel.textContent = isDone ? '已定型 3/3' : `口腔定型 ${count}/3`;
+      drill.appendChild(drillLabel);
 
       const saveBtn = document.createElement('button');
       saveBtn.type = 'button';
       saveBtn.disabled = Boolean(fx._saved);
-      saveBtn.textContent = fx._saved ? '已存待复测 ✓' : '存待复测';
+      saveBtn.textContent = fx._saved ? '已存待复测' : '存待复测';
       saveBtn.addEventListener('click', () => {
         const d = loadData();
         d.phrases.push({
@@ -2032,7 +2090,7 @@
         renderFixesSection();
       });
 
-      actions.append(spSafe, spUp, drillBtn, saveBtn);
+      actions.append(spSafe, spUp, drill, saveBtn);
       card.appendChild(actions);
       return card;
     });
@@ -2055,7 +2113,7 @@
       const head = document.createElement('div');
       head.className = 'row space-between';
       const title = document.createElement('strong');
-      title.textContent = `🟢 好句留用 ${idx + 1} · Q${kg.qIndex || 1}`;
+      title.textContent = `好句留用 ${idx + 1} · Q${kg.qIndex || 1}`;
       head.appendChild(title);
       const quote = document.createElement('p');
       quote.style.margin = '0';
@@ -2216,7 +2274,7 @@
         renderStudioView();
       }
       renderMemoryDrawer();
-      if (statusEl) statusEl.textContent = '已按新标准重评完成 ✓';
+      if (statusEl) statusEl.textContent = '已按新标准重评完成';
     } catch (err) {
       if (statusEl) statusEl.textContent = `重评失败：${err.message}`;
     } finally {
@@ -2248,7 +2306,8 @@
         lenRow.className = 'row';
         const btn90 = document.createElement('button');
         btn90.type = 'button';
-        btn90.textContent = ab.targetSec === 90 ? '90s 压缩版 ✓' : '切 90s 压缩版';
+        btn90.className = ab.targetSec === 90 ? 'is-on' : '';
+        btn90.textContent = ab.targetSec === 90 ? '90s 压缩版' : '切 90s 压缩版';
         btn90.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, targetSec: 90 };
           saveActiveStudio();
@@ -2256,7 +2315,8 @@
         });
         const btn120 = document.createElement('button');
         btn120.type = 'button';
-        btn120.textContent = ab.targetSec !== 90 ? '120s 完整版 ✓' : '切 120s 完整版';
+        btn120.className = ab.targetSec !== 90 ? 'is-on' : '';
+        btn120.textContent = ab.targetSec !== 90 ? '120s 完整版' : '切 120s 完整版';
         btn120.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, targetSec: 120 };
           saveActiveStudio();
@@ -2282,7 +2342,8 @@
 
       const playA = document.createElement('button');
       playA.type = 'button';
-      playA.textContent = ab.activeTrack !== 'B' ? '正在听首录 A ✓' : '切听首录 A';
+      playA.textContent = ab.activeTrack !== 'B' ? '正在听首录 A' : '切听首录 A';
+      playA.className = ab.activeTrack !== 'B' ? 'is-on' : '';
       playA.addEventListener('click', () => {
         state.abTakes[item.qIndex] = { ...ab, activeTrack: 'A' };
         saveActiveStudio();
@@ -2294,7 +2355,8 @@
       if (hasB) {
         const playB = document.createElement('button');
         playB.type = 'button';
-        playB.textContent = ab.activeTrack === 'B' ? '正在听二录 B ✓' : '切听二录 B';
+        playB.textContent = ab.activeTrack === 'B' ? '正在听二录 B' : '切听二录 B';
+        playB.className = ab.activeTrack === 'B' ? 'is-on' : '';
         playB.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, activeTrack: 'B' };
           saveActiveStudio();
@@ -2313,7 +2375,7 @@
       if (ab.verify) {
         const vBox = document.createElement('p');
         vBox.className = ab.verify.passed ? 'quote-safe' : 'quote-up';
-        vBox.textContent = `${ab.verify.passed ? '验收通过 ✓' : '可再微调'}：${ab.verify.tip || ''}${ab.verify.transcript ? `\n转写：${ab.verify.transcript}` : ''}`;
+        vBox.textContent = `${ab.verify.passed ? '验收通过' : '可再微调'}：${ab.verify.tip || ''}${ab.verify.transcript ? `\n转写：${ab.verify.transcript}` : ''}`;
         vBox.style.whiteSpace = 'pre-line';
         card.appendChild(vBox);
       }
@@ -2591,7 +2653,7 @@
         sp.textContent = f;
         const rm = document.createElement('button');
         rm.type = 'button';
-        rm.textContent = '×';
+        rm.textContent = '移除';
         rm.addEventListener('click', () => {
           const d = loadData();
           d.profile.facts.splice(idx, 1);
@@ -2864,12 +2926,12 @@
       if ((latest.fixes || []).length) {
         lines.push('', '### 逐句精修清单');
         for (const fx of latest.fixes) {
-          const pri = fx.priority === 'must_fix' ? '🔴 必改硬伤' : '🟡 建议升级';
+          const pri = fx.priority === 'must_fix' ? '必改硬伤' : '建议升级';
           lines.push(`- **[${pri}] ${fx.category}**（Q${fx.qIndex}）：\`${fx.originalQuote}\` → 6.0 \`${fx.safeEn}\` / 6.5+ \`${fx.upgradeEn || ''}\`（${fx.problemZh}）`);
         }
       }
       if ((latest.keepGood || []).length) {
-        lines.push('', '### 好句留用 🟢');
+        lines.push('', '### 好句留用');
         for (const kg of latest.keepGood) {
           lines.push(`- **Q${kg.qIndex || 1}**：\`${kg.quote}\`（${kg.whyGoodZh}）`);
         }
@@ -2893,7 +2955,7 @@
         lines.push(`- [${st}/2] ${w.errorTag}：${promptLabel} → \`${w.safeEn}\``);
       }
     } else {
-      lines.push('- 今日热身全部过关 ✓');
+      lines.push('- 今日热身全部过关');
     }
 
     lines.push('', '### 累计个人背景与高频错因');
@@ -3303,7 +3365,7 @@
     saveData(d);
     renderMemoryDrawer();
     el('sos-save-btn').disabled = true;
-    el('sos-save-btn').textContent = '已存待复测 ✓';
+    el('sos-save-btn').textContent = '已存待复测';
   });
 
   if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {

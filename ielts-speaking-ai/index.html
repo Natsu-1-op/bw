@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f7fb">
+  <meta name="theme-color" content="#f6f7f9">
+  <link rel="icon" href="data:,">
   <title>雅思口语 · AI 深度学习考场</title>
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=9">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=11"></script>
+  <script defer src="app.js?v=14"></script>
 </head>
 <body>
   <header class="wrap topbar">
@@ -36,9 +37,9 @@
           <span id="resume-progress" class="badge accent"></span>
         </div>
         <p id="resume-meta" class="sub"></p>
-        <div class="row top-gap">
+        <div class="cta-row top-gap">
           <button id="resume-studio-btn" class="primary" type="button">继续刚才的精修与二录</button>
-          <button id="discard-studio-btn" type="button">放弃并开始新课</button>
+          <button id="discard-studio-btn" class="ghost" type="button">放弃并开始新课</button>
         </div>
       </section>
 
@@ -48,15 +49,21 @@
             <span class="badge accent">5 分钟开口闯关 · 0 Token</span>
             <h2 class="card-title">今日 3 关热身</h2>
           </div>
-          <span id="warmup-progress-badge" class="badge">0 / 3</span>
+          <div class="warmup-status">
+            <span id="warmup-progress-badge" class="badge">0 / 3</span>
+            <div id="warmup-dots" class="warmup-dots" aria-label="热身进度"></div>
+          </div>
         </div>
-        <div class="row space-between top-gap-sm">
-          <span class="sub" style="margin:0;">🔥 原错急救 · ⚡ 15s 快问 · 🔄 绕述挑战</span>
-          <div id="warmup-dots" class="warmup-dots" aria-label="热身进度"></div>
+
+        <div class="warmup-legend top-gap">
+          <span class="wu-chip wu-chip--repair">原错急救</span>
+          <span class="wu-chip wu-chip--rapid">15s 快问</span>
+          <span class="wu-chip wu-chip--para">绕述挑战</span>
         </div>
-        <div class="row top-gap">
+
+        <div class="cta-row top-gap">
           <button id="start-warmup-btn" class="primary" type="button">开始开麦热身</button>
-          <button id="skip-warmup-btn" type="button">跳过，直接开考</button>
+          <button id="skip-warmup-btn" class="ghost" type="button">跳过，直接开考</button>
         </div>
       </section>
 
@@ -107,8 +114,8 @@
           </div>
         </div>
 
-        <div class="row space-between top-gap">
-          <span class="sub" style="margin:0;">Part 1/2 录制全程 0 Token；Part 3 可选动态追问，录完再统一诊断。</span>
+        <div class="cta-row top-gap">
+          <span class="sub" style="margin:0; flex:1 1 240px;">Part 1/2 录制全程 0 Token；Part 3 可选动态追问，录完再统一诊断。</span>
           <button id="start-exam-btn" class="primary big-start-btn" type="button">开始脱稿首录</button>
         </div>
         <p id="home-status" class="sub" role="status"></p>
@@ -124,10 +131,10 @@
         <div class="section-head top-gap-sm">
           <div class="row">
             <span id="wu-step-text" class="badge accent">1 / 3</span>
-            <span id="wu-type-badge" class="badge">🔥 原错急救</span>
+            <span id="wu-type-badge" class="badge"></span>
             <span id="wu-error-tag" class="badge warn-badge"></span>
           </div>
-          <button id="wu-exit-btn" type="button">返回首页</button>
+          <button id="wu-exit-btn" class="ghost" type="button">返回首页</button>
         </div>
 
         <div id="wu-front-stage" class="top-gap">
@@ -158,20 +165,20 @@
               <button id="wu-speak-up-btn" type="button">朗读升级句</button>
             </div>
           </div>
-          <div class="row space-between top-gap">
-            <button id="wu-fail-btn" type="button">还卡壳，明天再练</button>
-            <button id="wu-pass-btn" class="primary big-start-btn" type="button">脱口顺过 ✓</button>
+          <div class="cta-row top-gap">
+            <button id="wu-fail-btn" class="ghost" type="button">还卡壳，明天再练</button>
+            <button id="wu-pass-btn" class="primary big-start-btn" type="button">脱口顺过</button>
           </div>
         </div>
 
         <div id="wu-done-stage" class="top-gap" hidden>
           <div class="review-notice">
-            <strong>嘴已热开 ✓ 今日热身闯关完成</strong>
+            <strong>嘴已热开，今日热身闯关完成</strong>
             <p class="sub">刚才唤醒的句式可以直接带进接下来的脱稿首录。</p>
           </div>
-          <div class="row top-gap">
+          <div class="cta-row top-gap">
             <button id="wu-to-exam-btn" class="primary big-start-btn" type="button">直接进入今日脱稿首录</button>
-            <button id="wu-replay-btn" type="button">再刷一遍热身</button>
+            <button id="wu-replay-btn" class="ghost" type="button">再刷一遍热身</button>
           </div>
         </div>
       </div>
@@ -186,8 +193,8 @@
             <strong id="exam-part-title" class="inline-title">Part 1</strong>
           </div>
           <div class="row">
-            <button id="exam-replay-btn" type="button">重听提问</button>
-            <button id="exam-exit-btn" type="button">返回首页</button>
+            <button id="exam-replay-btn" class="ghost" type="button">重听提问</button>
+            <button id="exam-exit-btn" class="ghost" type="button">返回首页</button>
           </div>
         </div>
 
@@ -195,7 +202,8 @@
         <div id="exam-live-stage">
           <div id="question-stage" class="question-stage top-gap">
             <div id="blind-mask" class="blind-mask">
-              <p class="blind-hint">盲听模式：先听考官英文提问再作答（防依赖文字）</p>
+              <span class="blind-tag">盲听模式</span>
+              <p class="blind-hint">先听考官英文提问再作答，避免依赖文字。</p>
               <button id="reveal-q-btn" type="button">显示题面文字</button>
             </div>
             <div id="question-visible-box" hidden>
@@ -209,7 +217,7 @@
               <span id="p2-timer-label" class="timer-text">Part 2 准备倒计时：01:00</span>
               <div class="row">
                 <button id="p2-start-prep-btn" type="button">开始 1 分钟准备</button>
-                <button id="p2-skip-prep-btn" type="button">直接开讲</button>
+                <button id="p2-skip-prep-btn" class="ghost" type="button">直接开讲</button>
               </div>
             </div>
             <label for="p2-notes-input" class="top-gap-sm">屏幕关键词草稿（仅记触发词，不写完整句）
@@ -226,6 +234,7 @@
               <div id="pace-green-zone" class="pace-green-zone"></div>
               <div id="pace-fill" class="pace-fill"></div>
             </div>
+            <div id="pace-ticks" class="pace-ticks" aria-hidden="true"></div>
             <div class="vol-track" aria-hidden="true">
               <div id="vol-bar" class="vol-bar"></div>
             </div>
@@ -253,8 +262,8 @@
             <p class="sub">建议先花 1 分钟自己回听 1–2 段录音，感受停顿、用词和是否正面回答，再提交整轮 AI 诊断。</p>
           </div>
           <div id="self-listen-list" class="self-listen-list top-gap"></div>
-          <div class="row space-between top-gap">
-            <button id="back-to-questions-btn" type="button">返回补录/重录</button>
+          <div class="cta-row top-gap">
+            <button id="back-to-questions-btn" class="ghost" type="button">返回补录/重录</button>
             <button id="submit-pack-btn" class="primary big-start-btn" type="button">提交整轮 AI 诊断</button>
           </div>
           <p id="submit-pack-status" class="sub" role="status"></p>
@@ -271,9 +280,9 @@
             <h2 class="card-title">四维诊断与逐字复盘</h2>
           </div>
           <div class="row">
-            <button id="studio-reeval-btn" type="button">按新标准重评</button>
-            <button id="studio-export-btn" type="button">导出复盘 .md</button>
-            <button id="studio-home-btn" type="button">回到今日开课</button>
+            <button id="studio-reeval-btn" class="ghost" type="button">按新标准重评</button>
+            <button id="studio-export-btn" class="ghost" type="button">导出复盘 .md</button>
+            <button id="studio-home-btn" class="ghost" type="button">回到今日开课</button>
             <button id="studio-complete-btn" class="primary" type="button">完成今日学习并归档</button>
           </div>
         </div>
@@ -294,12 +303,16 @@
       <section class="card">
         <div class="section-head">
           <h2 class="card-title">逐句全覆盖精修与口腔定型</h2>
-          <span class="badge">先改必改硬伤 🔴 · 再升 6.5+ 🟡</span>
+          <div class="row">
+            <span class="status-pill must"><span class="dot-6 must"></span>必改硬伤</span>
+            <span class="status-pill up"><span class="dot-6 up"></span>建议升级</span>
+            <span class="status-pill good"><span class="dot-6 good"></span>好句留用</span>
+          </div>
         </div>
         <div class="tabs top-gap-sm" role="tablist" aria-label="精修分层筛选">
           <button id="filter-all-btn" class="tab-btn active" type="button" role="tab">全部 (0)</button>
-          <button id="filter-must-btn" class="tab-btn" type="button" role="tab">只看必改硬伤 🔴 (0)</button>
-          <button id="filter-good-btn" class="tab-btn" type="button" role="tab">好句留用 🟢 (0)</button>
+          <button id="filter-must-btn" class="tab-btn" type="button" role="tab">只看必改硬伤 (0)</button>
+          <button id="filter-good-btn" class="tab-btn" type="button" role="tab">好句留用 (0)</button>
         </div>
         <div id="fixes-list" class="fixes-list top-gap"></div>
         <div id="keepgood-list" class="fixes-list top-gap" hidden></div>
@@ -345,7 +358,7 @@
     <div class="modal-card">
       <div class="section-head">
         <strong id="api-dialog-title">API 设置与题库导入</strong>
-        <button id="close-api-btn" type="button">关闭</button>
+        <button id="close-api-btn" class="ghost" type="button">关闭</button>
       </div>
 
       <div class="modal-body top-gap">
@@ -366,7 +379,7 @@
             <button id="save-key-btn" class="primary" type="button">保存</button>
             <button id="test-key-btn" type="button">测试连接</button>
             <button id="refresh-models-btn" type="button">刷新模型</button>
-            <button id="clear-key-btn" type="button">清除</button>
+            <button id="clear-key-btn" class="ghost" type="button">清除</button>
           </div>
         </div>
         <p id="key-status" class="sub" role="status"></p>
@@ -390,7 +403,7 @@
           <div class="row top-gap-sm">
             <button id="import-topic-file-btn" type="button">导入 JSON 文件</button>
             <button id="download-template-btn" type="button">下载模板 (.json)</button>
-            <button id="clear-topics-btn" type="button">清空自定义</button>
+            <button id="clear-topics-btn" class="ghost" type="button">清空自定义</button>
             <input id="topic-file-input" type="file" accept=".json,application/json" hidden>
           </div>
           <textarea id="topic-json-input" rows="3" placeholder="或粘贴 JSON 题库（支持 part1/part2/part3 格式或 daily-pack.json 格式）"></textarea>
@@ -411,7 +424,7 @@
         <strong id="memory-dialog-title">口语记忆中心</strong>
         <div class="row">
           <button id="export-md-btn" type="button">导出 .md</button>
-          <button id="close-memory-btn" type="button">关闭</button>
+          <button id="close-memory-btn" class="ghost" type="button">关闭</button>
         </div>
       </div>
 
@@ -434,7 +447,7 @@
       </div>
 
       <div class="row space-between top-gap">
-        <button id="clear-stats-btn" type="button">清空本机记忆</button>
+        <button id="clear-stats-btn" class="ghost" type="button">清空本机记忆</button>
         <a class="button" href="../ielts-speaking/">去「一天一点」练跟读</a>
       </div>
     </div>
@@ -448,7 +461,7 @@
           <strong id="sos-dialog-title">中文救急 · Paraphrase</strong>
           <p class="sub" style="margin:0;">先教你怎么用简单英文绕过去，再给句首和整句。</p>
         </div>
-        <button id="close-sos-btn" type="button">收起</button>
+        <button id="close-sos-btn" class="ghost" type="button">收起</button>
       </div>
 
       <div class="modal-body top-gap">
@@ -472,11 +485,11 @@
             <span class="step-tag">第 3 级 · 安全句 &amp; 6.5+ 升级句</span>
             <div class="row space-between">
               <p id="sos-l3-safe" class="quote-safe" style="flex:1 1 220px;"></p>
-              <button id="sos-speak-safe-btn" type="button">朗读</button>
+              <button id="sos-speak-safe-btn" class="ghost" type="button">朗读</button>
             </div>
             <div class="row space-between top-gap-sm">
               <p id="sos-l3-up" class="quote-up" style="flex:1 1 220px;"></p>
-              <button id="sos-speak-up-btn" type="button">朗读升级</button>
+              <button id="sos-speak-up-btn" class="ghost" type="button">朗读升级</button>
             </div>
           </div>
           <div class="row">
