@@ -67,7 +67,7 @@
     return el('model-select').value || sessionStorage.getItem(MODEL_STORAGE) || 'gemini-2.5-flash';
   }
 
-  function refreshKeyUi() {
+  function refreshKeyUi(autoCollapse = true) {
     const key = getApiKey();
     const savedModel = sessionStorage.getItem(MODEL_STORAGE);
     if (savedModel && el('model-select').querySelector(`option[value="${savedModel}"]`)) {
@@ -75,9 +75,9 @@
     }
     if (key) {
       el('api-key').value = key;
-      el('key-badge').textContent = '已保存（仅本标签页）';
+      el('key-badge').textContent = key.startsWith('AQ.') ? '已保存（Vertex Express）' : '已保存（仅本标签页）';
       el('key-badge').className = 'badge ok';
-      el('key-panel').open = false;
+      if (autoCollapse) el('key-panel').open = false;
     } else {
       el('api-key').value = '';
       el('key-badge').textContent = '未填写 Key';
@@ -161,11 +161,14 @@
     return JSON.parse(cleaned);
   }
 
-  async function callGemini({ parts, systemInstruction, temperature = 0.3 }) {
+  async function callGemini({ parts, systemInstruction, temperature = 0.3, timeoutMs = 45000 }) {
     const key = getApiKey();
     if (!key) throw new Error('请先在上方填写并保存 Gemini API Key。');
     const model = getModel();
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const isVertexExpress = key.startsWith('AQ.');
+    const url = isVertexExpress
+      ? `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodeURIComponent(model)}:generateContent`
+      : `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
       contents: [{ role: 'user', parts }],
       generationConfig: {
@@ -176,14 +179,30 @@
     if (systemInstruction) {
       body.systemInstruction = { parts: [{ text: systemInstruction }] };
     }
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': key
-      },
-      body: JSON.stringify(body)
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': key
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal
+      });
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw new Error('请求超时（未收到 Google 服务器响应），请检查代理/VPN 或网络连通性后重试。');
+      }
+      if (isVertexExpress) {
+        throw new Error('网络请求被拦截或无法连通（AQ. 开头的 Vertex Express Key 可能受浏览器 CORS 限制，建议改用 aistudio.google.com/apikey 生成 AIza... 开头的 Key）。');
+      }
+      throw new Error(`网络请求失败（请检查代理网络或 Key 域名限制）：${err?.message || err}`);
+    } finally {
+      clearTimeout(timer);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = data?.error?.message || `HTTP ${res.status}`;
@@ -843,16 +862,25 @@
     const val = el('api-key').value.trim();
     if (val) sessionStorage.setItem(KEY_STORAGE, val);
     sessionStorage.setItem(MODEL_STORAGE, el('model-select').value);
-    refreshKeyUi();
-    el('key-status').textContent = '正在测试连接 Gemini API…';
+    refreshKeyUi(false);
+    const btn = el('test-key-btn');
+    btn.disabled = true;
+    btn.textContent = '测试中…';
+    el('key-status').textContent = getApiKey().startsWith('AQ.')
+      ? '检测到 AQ. 开头（Vertex AI Express Key），正在测试连接…'
+      : '正在测试连接 Gemini API…';
     try {
       const res = await callGemini({
         parts: [{ text: 'Reply strictly with JSON {"ok":true}' }],
-        temperature: 0
+        temperature: 0,
+        timeoutMs: 15000
       });
       el('key-status').textContent = res?.ok ? `连接成功（当前模型：${getModel()}）。` : '已收到响应，可开始练习。';
     } catch (err) {
       el('key-status').textContent = err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '测试连接';
     }
   });
 
