@@ -4,238 +4,310 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
-  <title>雅思口语 · AI 语音考官</title>
-  <link rel="stylesheet" href="style.css?v=3">
+  <title>雅思口语 · AI 深度学习考场</title>
+  <link rel="stylesheet" href="style.css?v=4">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=7"></script>
+  <script defer src="app.js?v=8"></script>
 </head>
 <body>
-  <header class="wrap brand">
-    <a class="brand-name" href="./"><span class="mark" aria-hidden="true">说</span>雅思口语</a>
-    <nav aria-label="雅思练习">
-      <a href="../ielts-speaking/">一天一点</a>
-      <a href="../ielts/">雅思总览</a>
-    </nav>
+  <header class="wrap topbar">
+    <div class="topbar-left">
+      <a class="brand-name" href="./"><span class="mark" aria-hidden="true">说</span>雅思口语</a>
+      <nav class="top-links" aria-label="雅思练习">
+        <a href="../ielts-speaking/">一天一点</a>
+        <a href="../ielts/">雅思总览</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <button id="open-memory-btn" class="pill-btn" type="button">记忆 <span id="memory-pill-count" class="mini-num">0</span></button>
+      <button id="open-api-btn" class="pill-btn" type="button"><span id="api-dot" class="status-dot"></span><span id="api-pill-label">未设 Key</span></button>
+    </div>
   </header>
 
   <main class="wrap">
-    <h1>AI 语音考官训练</h1>
+    <!-- 视图 1：今日开课 -->
+    <section id="view-home" class="view-stack" aria-label="今日开课">
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <span class="badge accent">5 分钟热身</span>
+            <h2 class="card-title">旧错与高频句式唤醒</h2>
+          </div>
+          <span id="warmup-progress-badge" class="badge">0 / 0</span>
+        </div>
+        <p class="sub">先看中文自己试说一遍，再展开参考句跟读；连续 2 次点「独立说对」自动毕业。</p>
+        <div id="warmup-list" class="warmup-list top-gap"></div>
+      </section>
 
-    <section class="card">
-      <details id="key-panel" open>
-        <summary class="panel-summary">
-          <span>Gemini API 设置</span>
-          <span id="key-badge" class="badge">未填写 Key</span>
-        </summary>
-        <div class="panel-body">
-          <label for="api-key">Google API Key（AIza... 或 AQ....，仅存在当前标签页）
-            <input id="api-key" type="password" placeholder="粘贴 AIza...（AI Studio）或 AQ....（Vertex Express）Key" autocomplete="off" spellcheck="false">
-          </label>
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <span id="pack-date-badge" class="badge ok">今日课程包</span>
+            <h2 id="pack-title" class="card-title">正在读取今日课程…</h2>
+          </div>
+          <span id="pack-time-badge" class="badge">约 35 分钟</span>
+        </div>
+
+        <div class="mode-switch top-gap" role="group" aria-label="练习模式选择">
+          <button id="src-pack-btn" class="mode-chip active" type="button">今日课程包</button>
+          <button id="src-custom-btn" class="mode-chip" type="button">自选题库</button>
+        </div>
+
+        <div id="pack-summary-box" class="pack-summary top-gap">
           <div class="grid-2">
-            <label for="model-select">模型
-              <select id="model-select">
-                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推荐 · 支持音频 · 最快最省）</option>
-                <option value="gemini-3.6-flash">gemini-3.6-flash（进阶 Flash · 支持音频）</option>
-                <option value="gemini-3.8-flash">gemini-3.8-flash（最新旗舰 Flash · 支持音频）</option>
+            <label for="pack-mode-select">本次训练环节
+              <select id="pack-mode-select">
+                <option value="part1">Part 1 · 日常快答（4 问 · 15–25s/答）</option>
+                <option value="part2">Part 2 · 个人陈述（1分准备 + 2分独白）</option>
+                <option value="part3">Part 3 · 3 阶追问树（预设追问）</option>
+                <option value="full_mock">全真模考（Part 1 + 2 + 3 连录）</option>
               </select>
             </label>
-            <div class="row align-end">
-              <button id="save-key-btn" class="primary" type="button">保存 Key</button>
-              <button id="test-key-btn" type="button">测试连接</button>
-              <button id="refresh-models-btn" type="button">刷新模型列表</button>
-              <button id="clear-key-btn" type="button">清除</button>
+            <div class="pack-topic-preview">
+              <span class="muted-label">今日主话题</span>
+              <strong id="pack-topic-name">加载中…</strong>
             </div>
           </div>
-          <p id="key-status" class="sub" role="status">仅保存在当前浏览器的 sessionStorage，关闭页面自动销毁；建议在 Google Cloud 限制 HTTP referrer 为本站点。</p>
         </div>
-      </details>
+
+        <div id="custom-picker-box" class="top-gap" hidden>
+          <div class="grid-2">
+            <label for="free-part-select">题型部分
+              <select id="free-part-select">
+                <option value="part1">Part 1 · 日常问答</option>
+                <option value="part2">Part 2 · 个人陈述</option>
+                <option value="part3">Part 3 · 深度讨论</option>
+                <option value="full_mock">全真模考（抽一组 P1+P2+P3）</option>
+              </select>
+            </label>
+            <label for="free-topic-select">选择话题（含已导入剑雅题）
+              <select id="free-topic-select"></select>
+            </label>
+          </div>
+        </div>
+
+        <div class="row space-between top-gap">
+          <span class="sub" style="margin:0;">Part 1/2 录制全程 0 Token；Part 3 可选动态追问，录完再统一诊断。</span>
+          <button id="start-exam-btn" class="primary big-start-btn" type="button">开始脱稿首录</button>
+        </div>
+        <p id="home-status" class="sub" role="status"></p>
+      </section>
     </section>
 
-    <section class="card" aria-label="开始练习设置">
-      <div class="grid-2">
-        <label for="part-select">题型部分
-          <select id="part-select">
-            <option value="part1">Part 1 · 日常问答（目标 15–25 秒/答）</option>
-            <option value="part2">Part 2 · 个人陈述（1分准备 + 2分长答）</option>
-            <option value="part3">Part 3 · 深度讨论（观点追问）</option>
-          </select>
-        </label>
-        <label for="topic-select">真题话题
-          <select id="topic-select"></select>
-        </label>
+    <!-- 视图 2：专注考场台 -->
+    <section id="view-exam" class="view-stack" hidden aria-label="专注考场台">
+      <div class="card exam-card">
+        <div class="section-head">
+          <div>
+            <span id="exam-step-badge" class="badge accent">第 1 / 4 题</span>
+            <strong id="exam-part-title" class="inline-title">Part 1</strong>
+          </div>
+          <div class="row">
+            <button id="exam-replay-btn" type="button">重听提问</button>
+            <button id="exam-exit-btn" type="button">返回首页</button>
+          </div>
+        </div>
+
+        <!-- 进行中作答区 -->
+        <div id="exam-live-stage">
+          <div id="question-stage" class="question-stage top-gap">
+            <div id="blind-mask" class="blind-mask">
+              <p class="blind-hint">盲听模式：先听考官英文提问再作答（防依赖文字）</p>
+              <button id="reveal-q-btn" type="button">显示题面文字</button>
+            </div>
+            <div id="question-visible-box" hidden>
+              <p id="exam-question-text" class="question-text"></p>
+              <ul id="exam-cue-bullets" class="cue-bullets" hidden></ul>
+            </div>
+          </div>
+
+          <div id="p2-prep-box" class="p2-prep-box top-gap" hidden>
+            <div class="row space-between">
+              <span id="p2-timer-label" class="timer-text">Part 2 准备倒计时：01:00</span>
+              <div class="row">
+                <button id="p2-start-prep-btn" type="button">开始 1 分钟准备</button>
+                <button id="p2-skip-prep-btn" type="button">直接开讲</button>
+              </div>
+            </div>
+            <label for="p2-notes-input" class="top-gap-sm">屏幕关键词草稿（仅记触发词，不写完整句）
+              <textarea id="p2-notes-input" rows="3" placeholder="例：dorm no kitchen / Anhui noodles / distinctive broth / save time..."></textarea>
+            </label>
+          </div>
+
+          <div class="meter-wrap top-gap">
+            <div class="row space-between">
+              <span id="rec-clock" class="clock-text">00:00</span>
+              <span id="pace-hint" class="pace-hint">Part 1 目标 15–25 秒</span>
+            </div>
+            <div class="pace-track">
+              <div id="pace-green-zone" class="pace-green-zone"></div>
+              <div id="pace-fill" class="pace-fill"></div>
+            </div>
+            <div class="vol-track" aria-hidden="true">
+              <div id="vol-bar" class="vol-bar"></div>
+            </div>
+          </div>
+
+          <div class="exam-sticky-bar">
+            <div class="row space-between">
+              <button id="exam-rec-btn" class="primary rec-main-btn" type="button">开始录音作答</button>
+              <div class="row">
+                <button id="exam-rerecord-btn" type="button" hidden>重录本题</button>
+                <button id="exam-next-btn" type="button" disabled>下一题</button>
+              </div>
+            </div>
+            <div class="row space-between top-gap-sm">
+              <p id="exam-status" class="sub" style="margin:0; flex:1 1 200px;" role="status"></p>
+              <button id="open-sos-btn" class="sos-subtle-btn" type="button">中文救急</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 先自听再提交确认区 -->
+        <div id="exam-review-stage" class="top-gap" hidden>
+          <div class="review-notice">
+            <strong>全部题目已录完</strong>
+            <p class="sub">建议先花 1 分钟自己回听 1–2 段录音，感受停顿、用词和是否正面回答，再提交整轮 AI 诊断。</p>
+          </div>
+          <div id="self-listen-list" class="self-listen-list top-gap"></div>
+          <div class="row space-between top-gap">
+            <button id="back-to-questions-btn" type="button">返回补录/重录</button>
+            <button id="submit-pack-btn" class="primary big-start-btn" type="button">提交整轮 AI 诊断</button>
+          </div>
+          <p id="submit-pack-status" class="sub" role="status"></p>
+        </div>
       </div>
-      <div class="row space-between top-gap">
-        <div class="row">
-          <label class="check"><input id="auto-speak" type="checkbox" checked> 自动英音朗读提问</label>
-          <label class="inline-select">语速
-            <select id="rate-select">
-              <option value="0.9">0.9x</option>
-              <option value="1" selected>1.0x</option>
-              <option value="1.1">1.1x</option>
+    </section>
+
+    <!-- 视图 3：精修与 AB 对比台 -->
+    <section id="view-studio" class="view-stack" hidden aria-label="精修与 AB 对比台">
+      <div class="card">
+        <div class="section-head">
+          <div>
+            <span class="badge ok">诊断完成</span>
+            <h2 class="card-title">四维诊断与逐字复盘</h2>
+          </div>
+          <div class="row">
+            <button id="studio-export-btn" type="button">导出复盘 .md</button>
+            <button id="studio-home-btn" class="primary" type="button">回到今日开课</button>
+          </div>
+        </div>
+
+        <div id="band-grid" class="band-grid top-gap"></div>
+        <p id="band-summary" class="band-summary top-gap-sm"></p>
+
+        <details class="fold-block top-gap">
+          <summary class="panel-summary">
+            <span>逐题逐字稿与时长检查（保留原话与 [unclear]）</span>
+            <span id="transcript-alert-badge" class="badge">查看全部</span>
+          </summary>
+          <div id="verbatim-list" class="verbatim-list top-gap-sm"></div>
+        </details>
+      </div>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 class="card-title">最拉分的 2–3 处精修与口腔定型</h2>
+          <span class="badge">0 Token 本地跟读打卡</span>
+        </div>
+        <div id="fixes-list" class="fixes-list top-gap"></div>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <div>
+            <h2 class="card-title">整题二录 &amp; 首录 vs 二录对比</h2>
+            <p class="sub">合上提示试着把刚练顺的句式整题用出来，再切换对比首录 A 与二录 B。</p>
+          </div>
+          <button id="ai-verify-b-btn" type="button">提交 AI 验收二录</button>
+        </div>
+        <p id="ab-overall-summary" class="ab-overall-summary" hidden></p>
+        <div id="ab-list" class="ab-list top-gap"></div>
+        <p id="ab-verify-status" class="sub" role="status"></p>
+      </section>
+
+      <section class="card">
+        <div class="section-head">
+          <h2 class="card-title">串题迁移快答（换角度脱稿说）</h2>
+          <span class="badge">0 Token 录音自检</span>
+        </div>
+        <div id="transfer-list" class="transfer-list top-gap"></div>
+      </section>
+    </section>
+  </main>
+
+  <!-- 弹窗：API 设置与题库导入 -->
+  <dialog id="api-dialog" class="modal-dialog" aria-labelledby="api-dialog-title">
+    <div class="modal-card">
+      <div class="section-head">
+        <strong id="api-dialog-title">API 设置与题库导入</strong>
+        <button id="close-api-btn" type="button">关闭</button>
+      </div>
+
+      <div class="modal-body top-gap">
+        <label for="api-key">Google API Key（支持 AI Studio AIza... 或 AQ....）
+          <input id="api-key" type="password" placeholder="粘贴 API Key" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="check"><input id="remember-key-local" type="checkbox"> 仅在本机记住 Key（存 localStorage，手机切后台不用重粘）</label>
+
+        <div class="grid-2">
+          <label for="model-select">诊断模型
+            <select id="model-select">
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推荐 · 最快最省）</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash（进阶 Flash）</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash（旗舰 Flash）</option>
             </select>
           </label>
+          <div class="row align-end">
+            <button id="save-key-btn" class="primary" type="button">保存</button>
+            <button id="test-key-btn" type="button">测试连接</button>
+            <button id="refresh-models-btn" type="button">刷新模型</button>
+            <button id="clear-key-btn" type="button">清除</button>
+          </div>
         </div>
-        <button id="start-btn" class="primary" type="button">开始语音练习</button>
-      </div>
-      <p id="setup-status" class="sub" role="status"></p>
+        <p id="key-status" class="sub" role="status"></p>
 
-      <details id="topic-import-panel" class="reference top-gap">
-        <summary class="panel-summary">
-          <span>题库管理（导入剑雅真题 JSON）</span>
-          <span id="custom-topic-badge" class="badge">内置题库</span>
-        </summary>
-        <div class="panel-body">
-          <p class="sub">支持批量导入剑雅口语题库（会与内置话题合并并存在本机 `localStorage`）。可先下载标准模板交给其他 AI 整理真题后一键导入。</p>
-          <div class="row">
-            <button id="import-topic-file-btn" class="primary" type="button">导入 JSON 文件</button>
-            <button id="download-template-btn" type="button">下载标准模板 (.json)</button>
-            <button id="clear-topics-btn" type="button">清空自定义题库</button>
+        <div class="fold-block">
+          <strong>语音播放设置</strong>
+          <div class="row top-gap-sm">
+            <label class="check"><input id="auto-speak" type="checkbox" checked> 自动英音朗读提问</label>
+            <label class="inline-select">语速
+              <select id="rate-select">
+                <option value="0.9">0.9x</option>
+                <option value="1" selected>1.0x</option>
+                <option value="1.1">1.1x</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="fold-block">
+          <strong>导入自定义/剑雅题库 JSON（与内置题库合并）</strong>
+          <div class="row top-gap-sm">
+            <button id="import-topic-file-btn" type="button">导入 JSON 文件</button>
+            <button id="download-template-btn" type="button">下载模板 (.json)</button>
+            <button id="clear-topics-btn" type="button">清空自定义</button>
             <input id="topic-file-input" type="file" accept=".json,application/json" hidden>
           </div>
-          <label for="topic-json-input">或直接粘贴题库 JSON
-            <textarea id="topic-json-input" rows="3" placeholder='{"part1":[{"id":"c18t1-p1","title":"C18T1 · Work & Study","source":"C18T1","questions":["..."]}],"part2":[],"part3":[]}'></textarea>
-          </label>
-          <div class="row">
+          <textarea id="topic-json-input" rows="3" placeholder="或粘贴 JSON 题库（支持 part1/part2/part3 格式或 daily-pack.json 格式）"></textarea>
+          <div class="row top-gap-sm">
             <button id="import-topic-text-btn" type="button">粘贴并导入</button>
+            <span id="custom-topic-badge" class="badge">内置题库</span>
           </div>
           <p id="topic-import-status" class="sub" role="status"></p>
         </div>
-      </details>
-    </section>
+      </div>
+    </div>
+  </dialog>
 
-    <section id="session-card" class="card session-card" hidden aria-label="口语对话区">
-      <div class="session-head">
-        <div>
-          <span id="session-badge" class="badge accent">Part 1</span>
-          <strong id="session-topic" class="session-title"></strong>
-          <span id="round-turn-badge" class="badge">0 / 4 答</span>
-        </div>
+  <!-- 弹窗：记忆中心抽屉 -->
+  <dialog id="memory-dialog" class="modal-dialog" aria-labelledby="memory-dialog-title">
+    <div class="modal-card">
+      <div class="section-head">
+        <strong id="memory-dialog-title">口语记忆中心</strong>
         <div class="row">
-          <button id="replay-q-btn" type="button">重听提问</button>
-          <button id="next-q-btn" type="button">换一问</button>
-        </div>
-      </div>
-
-      <div id="prompt-box" class="prompt-box">
-        <p id="current-question" class="question-text"></p>
-        <ul id="cue-bullets" class="cue-bullets" hidden></ul>
-      </div>
-
-      <div id="p2-timer" class="timer-bar" hidden>
-        <span id="timer-label" class="timer-text">Part 2 计时：未开始</span>
-        <div class="row">
-          <button id="prep-timer-btn" type="button">1 分钟准备</button>
-          <button id="talk-timer-btn" type="button">2 分钟计时</button>
-          <button id="stop-timer-btn" type="button">停止计时</button>
-        </div>
-      </div>
-
-      <div id="timeline" class="timeline" aria-live="polite"></div>
-
-      <section id="help-panel" class="help-panel" hidden aria-label="用中文求助">
-        <div class="help-head">
-          <strong>用中文求助（不会干扰考官追问）</strong>
-          <button id="close-help-btn" type="button">收起</button>
-        </div>
-        <p class="sub">说或输入你想表达的中文意思，先给你关键词提示，实在接不上再逐级展开整句。</p>
-        <div class="row top-gap">
-          <button id="help-rec-btn" class="warn" type="button">录一句中文</button>
-          <input id="help-text" type="text" placeholder="也可以直接打中文，例如：下班晚可以提前做饭，不用天天点外卖">
-          <button id="help-send-btn" class="primary" type="button">发送求助</button>
-        </div>
-        <p id="help-status" class="sub" role="status"></p>
-
-        <div id="help-result" class="help-result" hidden>
-          <div class="help-step">
-            <span class="step-tag">第 1 级 · 关键词（试着自己连成句）</span>
-            <p id="help-l1" class="help-english"></p>
-          </div>
-          <div id="help-l2-box" class="help-step" hidden>
-            <span class="step-tag">第 2 级 · 句子开头</span>
-            <p id="help-l2" class="help-english"></p>
-          </div>
-          <div id="help-l3-box" class="help-step" hidden>
-            <span class="step-tag">第 3 级 · 完整顺口句 &amp; 地道升级</span>
-            <div class="row space-between">
-              <p id="help-l3-easy" class="help-english"></p>
-              <button id="speak-easy-btn" type="button">朗读</button>
-            </div>
-            <div class="row space-between top-gap-sm">
-              <p id="help-l3-native" class="help-native"></p>
-              <button id="speak-native-btn" type="button">朗读升级版</button>
-            </div>
-          </div>
-          <div class="row top-gap">
-            <button id="unlock-l2-btn" type="button">再给一点提示（句子开头）</button>
-            <button id="unlock-l3-btn" type="button" hidden>还是卡住（看完整句）</button>
-            <button id="save-phrase-btn" class="primary" type="button">存为待复测表达</button>
-          </div>
-        </div>
-      </section>
-
-      <div class="action-bar sticky-actions">
-        <div class="row">
-          <button id="record-btn" class="primary big-btn" type="button">开始回答</button>
-          <button id="cancel-rec-btn" type="button" hidden>重录</button>
-          <button id="open-help-btn" type="button">用中文求助</button>
-          <button id="finish-round-btn" type="button" disabled>结束本轮并复盘</button>
-        </div>
-        <p id="session-status" class="sub" role="status"></p>
-      </div>
-    </section>
-
-    <section id="review-card" class="card" hidden aria-label="本轮复盘与提升闭环">
-      <div class="session-head">
-        <strong>本轮复盘与提升闭环</strong>
-        <button id="new-round-btn" type="button">再练一轮新题</button>
-      </div>
-
-      <div class="tabs top-gap" role="tablist" aria-label="轮末三步闭环">
-        <button id="step-recap-btn" class="tab-btn active" type="button" role="tab" aria-selected="true">1. 本次复盘</button>
-        <button id="step-drill-btn" class="tab-btn" type="button" role="tab" aria-selected="false">2. 针对性提升</button>
-        <button id="step-retest-btn" class="tab-btn" type="button" role="tab" aria-selected="false">3. 脱稿复测</button>
-      </div>
-
-      <div id="step-recap" class="tab-panel top-gap">
-        <div id="recap-summary" class="review-body"></div>
-        <div id="improvement-pager" class="pager-box top-gap" hidden>
-          <div class="row space-between">
-            <strong>逐条查看可改处（<span id="imp-counter">1 / 1</span>）</strong>
-            <div class="row">
-              <button id="imp-prev-btn" type="button">上一处</button>
-              <button id="imp-next-btn" type="button">下一处</button>
-            </div>
-          </div>
-          <div id="imp-card" class="top-gap-sm"></div>
-          <div class="row top-gap">
-            <button id="imp-save-btn" type="button">存为待复测表达</button>
-            <button id="goto-drill-btn" class="primary" type="button">第 2 步：去逐条重说提升</button>
-          </div>
-        </div>
-      </div>
-
-      <div id="step-drill" class="tab-panel top-gap" hidden>
-        <div class="row space-between">
-          <p id="drill-progress" class="sub" style="margin:0;">逐条重说以下改法，由考官实时核对是否过关。</p>
-          <button id="goto-retest-btn" class="primary" type="button">第 3 步：脱稿复测</button>
-        </div>
-        <div id="drill-list" class="drill-list top-gap"></div>
-      </div>
-
-      <div id="step-retest" class="tab-panel top-gap" hidden>
-        <p class="sub" style="margin-top:0;">把刚才提升的表达和思路带入下面没见过的新角度问题，脱稿再练一次：</p>
-        <div id="retest-list" class="retest-list top-gap"></div>
-      </div>
-    </section>
-
-    <section class="card" aria-label="记忆与复习中心">
-      <div class="session-head">
-        <div>
-          <strong>口语记忆中心</strong>
-          <span id="queue-count" class="badge">0 条表达</span>
-        </div>
-        <div class="row">
-          <button id="export-md-btn" type="button">导出本周记录 (.md)</button>
+          <button id="export-md-btn" type="button">导出 .md</button>
+          <button id="close-memory-btn" type="button">关闭</button>
         </div>
       </div>
 
@@ -244,26 +316,73 @@
       <div class="tabs top-gap" role="tablist" aria-label="记忆内容分类">
         <button id="tab-phrases-btn" class="tab-btn active" type="button" role="tab" aria-selected="true">待复测表达</button>
         <button id="tab-profile-btn" class="tab-btn" type="button" role="tab" aria-selected="false">学习画像与错因</button>
-        <button id="tab-history-btn" class="tab-btn" type="button" role="tab" aria-selected="false">最近练习回放</button>
+        <button id="tab-history-btn" class="tab-btn" type="button" role="tab" aria-selected="false">历史原音回放</button>
       </div>
 
       <div id="tab-phrases" class="tab-panel top-gap">
         <div id="phrase-list" class="phrase-list"></div>
       </div>
-
       <div id="tab-profile" class="tab-panel top-gap" hidden>
         <div id="profile-panel" class="profile-panel"></div>
       </div>
-
       <div id="tab-history" class="tab-panel top-gap" hidden>
         <div id="history-list" class="history-list"></div>
       </div>
 
-      <div class="row top-gap">
+      <div class="row space-between top-gap">
         <button id="clear-stats-btn" type="button">清空本机记忆</button>
         <a class="button" href="../ielts-speaking/">去「一天一点」练跟读</a>
       </div>
-    </section>
-  </main>
+    </div>
+  </dialog>
+
+  <!-- 底部轻量抽屉：中文救急（侧重 Paraphrase） -->
+  <dialog id="sos-dialog" class="modal-dialog bottom-sheet" aria-labelledby="sos-dialog-title">
+    <div class="modal-card">
+      <div class="section-head">
+        <div>
+          <strong id="sos-dialog-title">中文救急 · Paraphrase</strong>
+          <p class="sub" style="margin:0;">先教你怎么用简单英文绕过去，再给句首和整句。</p>
+        </div>
+        <button id="close-sos-btn" type="button">收起</button>
+      </div>
+
+      <div class="modal-body top-gap">
+        <div class="row">
+          <button id="sos-rec-btn" type="button">录一句中文</button>
+          <input id="sos-text" type="text" placeholder="或直接打中文，例如：下班晚提前做饭，不用天天点外卖" style="flex:1 1 200px;">
+          <button id="sos-send-btn" class="primary" type="button">获取救急提示</button>
+        </div>
+        <p id="sos-status" class="sub" role="status"></p>
+
+        <div id="sos-result" class="modal-body" hidden>
+          <div class="sos-step">
+            <span class="step-tag">第 1 级 · 简单英文绕述（Paraphrase 关键词）</span>
+            <p id="sos-l1" style="margin:0; font-weight:600;"></p>
+          </div>
+          <div id="sos-l2-box" class="sos-step" hidden>
+            <span class="step-tag">第 2 级 · 句首骨架</span>
+            <p id="sos-l2" style="margin:0; font-weight:600;"></p>
+          </div>
+          <div id="sos-l3-box" class="sos-step" hidden>
+            <span class="step-tag">第 3 级 · 安全句 &amp; 6.5+ 升级句</span>
+            <div class="row space-between">
+              <p id="sos-l3-safe" class="quote-safe" style="flex:1 1 220px;"></p>
+              <button id="sos-speak-safe-btn" type="button">朗读</button>
+            </div>
+            <div class="row space-between top-gap-sm">
+              <p id="sos-l3-up" class="quote-up" style="flex:1 1 220px;"></p>
+              <button id="sos-speak-up-btn" type="button">朗读升级</button>
+            </div>
+          </div>
+          <div class="row">
+            <button id="sos-unlock-l2-btn" type="button">看第 2 级（句首骨架）</button>
+            <button id="sos-unlock-l3-btn" type="button" hidden>看第 3 级（安全/升级句）</button>
+            <button id="sos-save-btn" class="primary" type="button">存为待复测表达</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
 </body>
 </html>
