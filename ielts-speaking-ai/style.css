@@ -457,3 +457,88 @@ button:hover:not(:disabled), .button:hover { border-color: #93c5fd; background: 
   border-color: #93c5fd;
   background: #eff6ff;
 }
+
+/* 3 关单卡热身闯关 */
+.warmup-dots { display: flex; gap: 6px; align-items: center; }
+.wu-dot { width: 10px; height: 10px; border-radius: 50%; background: #cbd5e1; }
+.wu-dot.done { background: var(--ok); }
+.wu-progress-track { height: 5px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.wu-progress-fill { height: 100%; width: 0%; background: var(--primary); transition: width .25s ease; }
+.wu-prompt-box {
+  padding: 16px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 10px;
+}
+.wu-answer-box {
+  padding: 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.chunk-pill {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-weight: 600;
+  font-size: 14px;
+}
+.taboo-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: line-through;
+}
+
+/* 逐句三档精修与双向定位 */
+.fix-card.must-fix { border-color: #fca5a5; background: #fffafa; }
+.fix-card.upgrade-fix { border-color: #fde68a; background: #fffdf5; }
+.fix-card.flash-highlight { box-shadow: 0 0 0 3px #60a5fa; transition: box-shadow .3s ease; }
+.good-card {
+  padding: 12px;
+  border-radius: 9px;
+  border: 1px solid #a7f3d0;
+  background: #f0fdf4;
+  display: grid;
+  gap: 6px;
+}
+.quote-highlight-inline {
+  background: #fee2e2;
+  color: #991b1b;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.quote-anchor-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 6px;
+  margin-left: 3px;
+  border-radius: 999px;
+  border: 1px solid #93c5fd;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+.p2-helper-box {
+  padding: 12px;
+  border-radius: 9px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  display: grid;
+  gap: 8px;
+}
+.p2-outline-box { white-space: pre-line; font-size: 14px; color: var(--heading); }

@@ -5,28 +5,37 @@
   "estimatedMinutes": 35,
   "warmup": [
     {
-      "id": "w1-choose-not-to",
-      "promptZh": "想表达“因为宿舍条件有限，我平时选择不在屋里自己做饭”（注意：不用 choose do not）",
-      "errorTag": "GRA · 动词不定式否定",
-      "safeEn": "Because my dorm has no kitchen, I usually choose not to cook by myself.",
-      "upgradeEn": "Since cooking isn't allowed in my dorm, I tend to eat out rather than cook for myself.",
-      "note": "remember: choose NOT to + 动词原形，千万别说 choose do not。"
-    },
-    {
-      "id": "w2-no-be-plus-verb",
-      "promptZh": "想夸一家面馆“汤底风味很特别，我经常去吃”（注意：不要用 is have 叠用）",
+      "id": "w1-repair-is-have",
+      "type": "repair",
       "errorTag": "GRA · 避免 is + 实义动词叠用",
-      "safeEn": "The soup has a special flavour, so I eat there pretty often.",
-      "upgradeEn": "Its broth has a really distinctive flavour, which makes it worth the trip.",
-      "note": "一般现在时直接用 has / tastes，去掉多余的 is。"
+      "brokenEn": "The soup is have a special flavour, and it help me to do is it very fast.",
+      "highlight": "is have / help me to do is it",
+      "timeLimitSec": 8,
+      "safeEn": "The soup has a special flavour, and it helps me finish lunch quickly.",
+      "upgradeEn": "Its broth has a really distinctive flavour, and eating there saves me a lot of time.",
+      "note": "一般现在时直接用实义动词 has / helps，不要在前面多塞一个 is。"
     },
     {
-      "id": "w3-direct-inconvenient",
-      "promptZh": "被问“在宿舍附近吃还是走远一点”：先正面选一边，再说“附近选择少，买菜做饭太不方便了（用 inconvenient）”",
-      "errorTag": "FC/LR · 先正面回应 + inconvenient 拼写读音",
-      "safeEn": "I prefer travelling a bit further, because buying groceries around my dorm is quite inconvenient.",
-      "upgradeEn": "I don't mind walking a bit further for decent food, as the options near my dorm are quite limited.",
-      "note": "先用一句短答正面选边（prefer travelling further / eating nearby），再补 1 个原因，不用 unconvenient。"
+      "id": "w2-rapid-choose-not-to",
+      "type": "rapid_qa",
+      "errorTag": "GRA/FC · 正面回应 + choose not to",
+      "questionEn": "Do you usually eat near your dormitory, or do you prefer cooking for yourself?",
+      "mustUseChunk": "choose not to",
+      "timeLimitSec": 15,
+      "safeEn": "I usually eat near my dorm and choose not to cook, because my room has no kitchen.",
+      "upgradeEn": "I normally eat out near my dorm and choose not to cook for myself, since cooking isn't allowed there.",
+      "note": "先用前 3 秒正面选边（eat near my dorm），再用 choose NOT to + 动词原形，别说 choose do not。"
+    },
+    {
+      "id": "w3-paraphrase-cookery",
+      "type": "paraphrase",
+      "errorTag": "LR · 卡词绕述 Paraphrase",
+      "conceptZh": "想表达“宿舍没有做饭设备 / 也没法自己写程序处理”，卡词时用简单英文绕过去",
+      "tabooWords": ["cookery", "compute a program"],
+      "timeLimitSec": 10,
+      "safeEn": "I don't have any cooking tools in my room, and I don't know how to build a simple tool on my computer.",
+      "upgradeEn": "My dorm lacks basic kitchen equipment, and I haven't learned how to write code for a simple app yet.",
+      "note": "想不起高级词就拆成最朴素的动宾短语：cooking tools / kitchen equipment、write code / build a tool。"
     }
   ],
   "tasks": {

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
   <title>雅思口语 · AI 深度学习考场</title>
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=10"></script>
+  <script defer src="app.js?v=11"></script>
 </head>
 <body>
   <header class="wrap topbar">
@@ -42,16 +42,22 @@
         </div>
       </section>
 
-      <section class="card">
+      <section id="warmup-entry-card" class="card">
         <div class="section-head">
           <div>
-            <span class="badge accent">5 分钟热身</span>
-            <h2 class="card-title">旧错与高频句式唤醒</h2>
+            <span class="badge accent">5 分钟开口闯关 · 0 Token</span>
+            <h2 class="card-title">今日 3 关热身</h2>
           </div>
-          <span id="warmup-progress-badge" class="badge">0 / 0</span>
+          <span id="warmup-progress-badge" class="badge">0 / 3</span>
         </div>
-        <p class="sub">先看中文自己试说一遍，再展开参考句跟读；连续 2 次点「独立说对」自动毕业。</p>
-        <div id="warmup-list" class="warmup-list top-gap"></div>
+        <div class="row space-between top-gap-sm">
+          <span class="sub" style="margin:0;">🔥 原错急救 · ⚡ 15s 快问 · 🔄 绕述挑战</span>
+          <div id="warmup-dots" class="warmup-dots" aria-label="热身进度"></div>
+        </div>
+        <div class="row top-gap">
+          <button id="start-warmup-btn" class="primary" type="button">开始开麦热身</button>
+          <button id="skip-warmup-btn" type="button">跳过，直接开考</button>
+        </div>
       </section>
 
       <section class="card">
@@ -107,6 +113,68 @@
         </div>
         <p id="home-status" class="sub" role="status"></p>
       </section>
+    </section>
+
+    <!-- 视图 1.5：单卡沉浸式开口闯关 -->
+    <section id="view-warmup" class="view-stack" hidden aria-label="单卡热身闯关">
+      <div class="card">
+        <div class="wu-progress-track" aria-hidden="true">
+          <div id="wu-progress-fill" class="wu-progress-fill"></div>
+        </div>
+        <div class="section-head top-gap-sm">
+          <div class="row">
+            <span id="wu-step-text" class="badge accent">1 / 3</span>
+            <span id="wu-type-badge" class="badge">🔥 原错急救</span>
+            <span id="wu-error-tag" class="badge warn-badge"></span>
+          </div>
+          <button id="wu-exit-btn" type="button">返回首页</button>
+        </div>
+
+        <div id="wu-front-stage" class="top-gap">
+          <div id="wu-prompt-area" class="wu-prompt-box"></div>
+          <div class="meter-wrap top-gap">
+            <div class="row space-between">
+              <span id="wu-timer-text" class="clock-text">00:08</span>
+              <span class="pace-hint">0 Token 脱口试说（不剧透答案）</span>
+            </div>
+            <div class="pace-track">
+              <div id="wu-timer-fill" class="pace-fill"></div>
+            </div>
+          </div>
+          <div class="row top-gap">
+            <button id="wu-rec-btn" type="button">试说录音（可选）</button>
+            <button id="wu-flip-btn" class="primary" type="button">翻面核对</button>
+          </div>
+          <audio id="wu-audio" class="top-gap-sm" controls hidden style="width:100%; height:38px;"></audio>
+        </div>
+
+        <div id="wu-back-stage" class="top-gap" hidden>
+          <div class="wu-answer-box">
+            <p id="wu-safe-en" class="quote-safe"></p>
+            <p id="wu-upgrade-en" class="quote-up"></p>
+            <p id="wu-note" class="sub" style="margin:0;"></p>
+            <div class="row top-gap-sm">
+              <button id="wu-speak-safe-btn" type="button">朗读安全句</button>
+              <button id="wu-speak-up-btn" type="button">朗读升级句</button>
+            </div>
+          </div>
+          <div class="row space-between top-gap">
+            <button id="wu-fail-btn" type="button">还卡壳，明天再练</button>
+            <button id="wu-pass-btn" class="primary big-start-btn" type="button">脱口顺过 ✓</button>
+          </div>
+        </div>
+
+        <div id="wu-done-stage" class="top-gap" hidden>
+          <div class="review-notice">
+            <strong>嘴已热开 ✓ 今日热身闯关完成</strong>
+            <p class="sub">刚才唤醒的句式可以直接带进接下来的脱稿首录。</p>
+          </div>
+          <div class="row top-gap">
+            <button id="wu-to-exam-btn" class="primary big-start-btn" type="button">直接进入今日脱稿首录</button>
+            <button id="wu-replay-btn" type="button">再刷一遍热身</button>
+          </div>
+        </div>
+      </div>
     </section>
 
     <!-- 视图 2：专注考场台 -->
@@ -203,18 +271,20 @@
             <h2 class="card-title">四维诊断与逐字复盘</h2>
           </div>
           <div class="row">
+            <button id="studio-reeval-btn" type="button">按新标准重评</button>
             <button id="studio-export-btn" type="button">导出复盘 .md</button>
             <button id="studio-home-btn" type="button">回到今日开课</button>
             <button id="studio-complete-btn" class="primary" type="button">完成今日学习并归档</button>
           </div>
         </div>
+        <p id="studio-reeval-status" class="sub" role="status"></p>
 
         <div id="band-grid" class="band-grid top-gap"></div>
         <p id="band-summary" class="band-summary top-gap-sm"></p>
 
         <details class="fold-block top-gap">
           <summary class="panel-summary">
-            <span>逐题逐字稿与时长检查（保留原话与 [unclear]）</span>
+            <span>逐题逐字稿与双向定位（点击编号跳转对应精修卡）</span>
             <span id="transcript-alert-badge" class="badge">查看全部</span>
           </summary>
           <div id="verbatim-list" class="verbatim-list top-gap-sm"></div>
@@ -223,10 +293,16 @@
 
       <section class="card">
         <div class="section-head">
-          <h2 class="card-title">最拉分的 2–3 处精修与口腔定型</h2>
-          <span class="badge">0 Token 本地跟读打卡</span>
+          <h2 class="card-title">逐句全覆盖精修与口腔定型</h2>
+          <span class="badge">先改必改硬伤 🔴 · 再升 6.5+ 🟡</span>
+        </div>
+        <div class="tabs top-gap-sm" role="tablist" aria-label="精修分层筛选">
+          <button id="filter-all-btn" class="tab-btn active" type="button" role="tab">全部 (0)</button>
+          <button id="filter-must-btn" class="tab-btn" type="button" role="tab">只看必改硬伤 🔴 (0)</button>
+          <button id="filter-good-btn" class="tab-btn" type="button" role="tab">好句留用 🟢 (0)</button>
         </div>
         <div id="fixes-list" class="fixes-list top-gap"></div>
+        <div id="keepgood-list" class="fixes-list top-gap" hidden></div>
       </section>
 
       <section class="card">
@@ -236,6 +312,18 @@
             <p class="sub">合上提示试着把刚练顺的句式整题用出来，再切换对比首录 A 与二录 B。</p>
           </div>
           <button id="ai-verify-b-btn" type="button">提交 AI 验收二录</button>
+        </div>
+        <div id="p2-helper-box" class="p2-helper-box top-gap" hidden>
+          <div id="p2-outline-box" class="p2-outline-box"></div>
+          <details id="p2-ref-details" class="fold-block top-gap-sm">
+            <summary class="panel-summary">
+              <span>基于你原意的 6.5 顺口参考版（建议二录后再点开对照语感与衔接）</span>
+            </summary>
+            <div class="top-gap-sm">
+              <p id="p2-polished-ref" class="quote-up"></p>
+              <button id="p2-speak-ref-btn" class="top-gap-sm" type="button">朗读参考版</button>
+            </div>
+          </details>
         </div>
         <p id="ab-overall-summary" class="ab-overall-summary" hidden></p>
         <div id="ab-list" class="ab-list top-gap"></div>
