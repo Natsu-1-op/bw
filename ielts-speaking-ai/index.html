@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
   <title>雅思口语 · AI 深度学习考场</title>
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=9"></script>
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <header class="wrap topbar">
@@ -27,6 +27,21 @@
   <main class="wrap">
     <!-- 视图 1：今日开课 -->
     <section id="view-home" class="view-stack" aria-label="今日开课">
+      <section id="resume-card" class="card resume-card" hidden>
+        <div class="section-head">
+          <div>
+            <span class="badge warn-badge">未完成课程</span>
+            <h2 id="resume-title" class="card-title">继续刚才的精修与二录</h2>
+          </div>
+          <span id="resume-progress" class="badge accent"></span>
+        </div>
+        <p id="resume-meta" class="sub"></p>
+        <div class="row top-gap">
+          <button id="resume-studio-btn" class="primary" type="button">继续刚才的精修与二录</button>
+          <button id="discard-studio-btn" type="button">放弃并开始新课</button>
+        </div>
+      </section>
+
       <section class="card">
         <div class="section-head">
           <div>
@@ -189,7 +204,8 @@
           </div>
           <div class="row">
             <button id="studio-export-btn" type="button">导出复盘 .md</button>
-            <button id="studio-home-btn" class="primary" type="button">回到今日开课</button>
+            <button id="studio-home-btn" type="button">回到今日开课</button>
+            <button id="studio-complete-btn" class="primary" type="button">完成今日学习并归档</button>
           </div>
         </div>
 

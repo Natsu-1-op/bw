@@ -6,6 +6,7 @@
   const KEY_LOCAL = 'ielts_speaking_gemini_key_local';
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
   const DATA_STORAGE = 'ielts_speaking_ai_data_v1';
+  const ACTIVE_STUDIO_STORAGE = 'ielts_speaking_active_studio_v1';
   const CUSTOM_TOPICS_STORAGE = 'ielts_speaking_custom_topics_v1';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
@@ -41,7 +42,9 @@
     diagnosis: null,
     drillCounts: {}, // fixIdx -> 0..3
     abTakes: {}, // qIndex -> { blob, mimeType, audioUrl, audioKey, durationSec, targetSec, activeTrack: 'A'|'B', verify: { passed, transcript, tip } }
-    transferTakes: {}, // tIdx -> { audioUrl, durationSec }
+    transferPrompts: [],
+    transferTakes: {}, // tIdx -> { audioKey, audioUrl, durationSec }
+    activeSessionId: null,
     activeTab: 'phrases'
   };
 
@@ -160,6 +163,170 @@
     try {
       localStorage.setItem(DATA_STORAGE, JSON.stringify(data));
     } catch (e) {}
+  }
+
+  // Active Studio Persistence (Resume across refresh / reopen from history)
+  function loadActiveStudio() {
+    try {
+      const raw = localStorage.getItem(ACTIVE_STUDIO_STORAGE);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || parsed.completed) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveActiveStudio() {
+    if (!state.diagnosis) return;
+    try {
+      const serializedAb = {};
+      for (const [k, v] of Object.entries(state.abTakes || {})) {
+        serializedAb[k] = {
+          audioKey: v.audioKey || '',
+          mimeType: v.mimeType || 'audio/mp4',
+          durationSec: v.durationSec || 0,
+          targetSec: v.targetSec || null,
+          activeTrack: v.activeTrack || 'A',
+          verify: v.verify || null
+        };
+      }
+      const serializedTransfer = {};
+      for (const [k, v] of Object.entries(state.transferTakes || {})) {
+        serializedTransfer[k] = {
+          audioKey: v.audioKey || '',
+          durationSec: v.durationSec || 0
+        };
+      }
+      const snapshot = {
+        version: 1,
+        sessionId: state.activeSessionId || null,
+        date: state.dailyPack?.date || new Date().toISOString().slice(0, 10),
+        examMode: state.examMode,
+        examTitle: state.examTitle,
+        completed: false,
+        updatedAt: Date.now(),
+        queue: (state.queue || []).filter(q => q.blob || q.audioKey).map(q => ({
+          qIndex: q.qIndex,
+          part: q.part,
+          topic: q.topic,
+          question: q.question,
+          bullets: q.bullets || [],
+          targetSec: q.targetSec || [15, 25],
+          warnSec: q.warnSec || 30,
+          isFollowUp: Boolean(q.isFollowUp),
+          durationSec: q.durationSec || 0,
+          audioKey: q.audioKey || '',
+          mimeType: q.mimeType || 'audio/mp4',
+          p2Notes: q.p2Notes || ''
+        })),
+        diagnosis: state.diagnosis,
+        drillCounts: state.drillCounts || {},
+        abTakes: serializedAb,
+        abOverallSummary: el('ab-overall-summary').hidden ? '' : el('ab-overall-summary').textContent,
+        transferPrompts: state.transferPrompts || [],
+        transferTakes: serializedTransfer
+      };
+      localStorage.setItem(ACTIVE_STUDIO_STORAGE, JSON.stringify(snapshot));
+    } catch (e) {}
+  }
+
+  function clearActiveStudio() {
+    try {
+      localStorage.removeItem(ACTIVE_STUDIO_STORAGE);
+    } catch (e) {}
+    renderResumeCard();
+  }
+
+  function renderResumeCard() {
+    const snap = loadActiveStudio();
+    const card = el('resume-card');
+    if (!snap || !snap.diagnosis) {
+      card.hidden = true;
+      return;
+    }
+    const fixes = snap.diagnosis?.fixes || [];
+    const drillDone = fixes.filter((_, i) => (snap.drillCounts?.[i] || 0) >= 3).length;
+    const totalQ = (snap.queue || []).length;
+    const abDone = Object.values(snap.abTakes || {}).filter(t => t && t.audioKey).length;
+
+    el('resume-title').textContent = snap.examTitle || '未完成口语课程';
+    el('resume-progress').textContent = `精修打卡 ${drillDone}/${fixes.length} · 二录 ${abDone}/${totalQ}`;
+    el('resume-meta').textContent = `${snap.date || ''} · ${String(snap.examMode || '').toUpperCase()} · 上次停留在 ${formatDateTime(snap.updatedAt || Date.now())}`;
+    card.hidden = false;
+  }
+
+  async function restoreStudioSnapshot(snap, persistAsActive = true) {
+    if (!snap || !snap.diagnosis) return;
+    clearRoundMemoryUrls();
+    state.examMode = snap.examMode || 'part1';
+    state.examTitle = snap.examTitle || '历史复盘';
+    state.activeSessionId = snap.sessionId || null;
+    state.diagnosis = snap.diagnosis;
+    state.drillCounts = { ...(snap.drillCounts || {}) };
+    state.transferPrompts = Array.isArray(snap.transferPrompts) && snap.transferPrompts.length
+      ? snap.transferPrompts
+      : (Array.isArray(state.dailyPack?.transfer) ? state.dailyPack.transfer : []);
+
+    // Re-hydrate Take A queue from IndexedDB
+    const restoredQueue = [];
+    for (const q of snap.queue || []) {
+      const item = { ...q, blob: null, audioUrl: '' };
+      if (q.audioKey) {
+        const blob = await loadAudioBlob(q.audioKey);
+        if (blob) {
+          item.blob = blob;
+          item.audioUrl = URL.createObjectURL(blob);
+          state.objectUrls.push(item.audioUrl);
+        }
+      }
+      restoredQueue.push(item);
+    }
+    state.queue = restoredQueue;
+
+    // Re-hydrate Take B recordings from IndexedDB
+    const restoredAb = {};
+    for (const [qIdxStr, ab] of Object.entries(snap.abTakes || {})) {
+      const entry = { ...ab, blob: null, audioUrl: '' };
+      if (ab.audioKey) {
+        const blob = await loadAudioBlob(ab.audioKey);
+        if (blob) {
+          entry.blob = blob;
+          entry.audioUrl = URL.createObjectURL(blob);
+          state.objectUrls.push(entry.audioUrl);
+        }
+      }
+      restoredAb[qIdxStr] = entry;
+    }
+    state.abTakes = restoredAb;
+
+    // Re-hydrate Transfer recordings from IndexedDB
+    const restoredTr = {};
+    for (const [tIdxStr, tr] of Object.entries(snap.transferTakes || {})) {
+      const entry = { ...tr, audioUrl: '' };
+      if (tr.audioKey) {
+        const blob = await loadAudioBlob(tr.audioKey);
+        if (blob) {
+          entry.audioUrl = URL.createObjectURL(blob);
+          state.objectUrls.push(entry.audioUrl);
+        }
+      }
+      restoredTr[tIdxStr] = entry;
+    }
+    state.transferTakes = restoredTr;
+
+    if (snap.abOverallSummary) {
+      el('ab-overall-summary').textContent = snap.abOverallSummary;
+      el('ab-overall-summary').hidden = false;
+    } else {
+      el('ab-overall-summary').hidden = true;
+      el('ab-overall-summary').textContent = '';
+    }
+
+    if (persistAsActive) saveActiveStudio();
+    renderStudioView();
+    showView('studio');
   }
 
   // API Key & Model helpers
@@ -1038,9 +1205,11 @@
             activeTrack: 'B',
             verify: null
           };
+          saveActiveStudio();
           renderABSection();
         } else if (finishedTarget.type === 'transfer') {
-          state.transferTakes[finishedTarget.idx] = { audioUrl, durationSec };
+          state.transferTakes[finishedTarget.idx] = { audioKey, audioUrl, durationSec };
+          saveActiveStudio();
           renderTransferSection();
         }
       };
@@ -1230,9 +1399,12 @@
 
       state.diagnosis = diag;
       state.drillCounts = {};
+      state.transferPrompts = Array.isArray(state.dailyPack?.transfer) ? state.dailyPack.transfer : [];
 
       // Save to persistent learner profile & session history
-      saveBatchSession(data, recorded, diag);
+      state.activeSessionId = saveBatchSession(data, recorded, diag);
+      saveActiveStudio();
+      renderResumeCard();
       pruneAudioBlobs();
       renderMemoryDrawer();
 
@@ -1290,8 +1462,9 @@
     data.stats.durationSec += totalDur;
     data.stats.unclearCount += unclearCount;
 
+    const sessionId = `ses_${Date.now()}`;
     data.sessions.unshift({
-      id: `ses_${Date.now()}`,
+      id: sessionId,
       createdAt: Date.now(),
       part: state.examMode,
       topicTitle: state.examTitle,
@@ -1299,19 +1472,28 @@
         const pq = perQ.find(x => Number(x.qIndex) === item.qIndex) || {};
         return {
           qIndex: item.qIndex,
+          part: item.part,
+          topic: item.topic || '',
           question: item.question,
+          bullets: item.bullets || [],
+          targetSec: item.targetSec || [15, 25],
+          warnSec: item.warnSec || 30,
+          isFollowUp: Boolean(item.isFollowUp),
           transcript: pq.transcript || '',
           durationSec: item.durationSec,
           answeredDirectly: pq.answeredDirectly !== false,
           directAnswerNote: pq.directAnswerNote || '',
+          timingNote: pq.timingNote || '',
           audioKey: item.audioKey
         };
       }),
       fixes: Array.isArray(diag?.fixes) ? diag.fixes : [],
-      bandSnapshot: diag?.bandSnapshot || {}
+      bandSnapshot: diag?.bandSnapshot || {},
+      transferPrompts: state.transferPrompts || []
     });
     data.sessions = data.sessions.slice(0, MAX_SESSIONS);
     saveData(data);
+    return sessionId;
   }
 
   // View 3: Studio Rendering
@@ -1495,6 +1677,7 @@
       drillBtn.textContent = count >= 3 ? '已定型 3/3 ✓' : `口腔定型 ${count}/3`;
       drillBtn.addEventListener('click', () => {
         state.drillCounts[idx] = Math.min(3, (state.drillCounts[idx] || 0) + 1);
+        saveActiveStudio();
         renderFixesSection();
       });
 
@@ -1515,6 +1698,7 @@
         });
         fx._saved = true;
         saveData(d);
+        saveActiveStudio();
         renderMemoryDrawer();
         renderFixesSection();
       });
@@ -1553,6 +1737,7 @@
         btn90.textContent = ab.targetSec === 90 ? '90s 压缩版 ✓' : '切 90s 压缩版';
         btn90.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, targetSec: 90 };
+          saveActiveStudio();
           renderABSection();
         });
         const btn120 = document.createElement('button');
@@ -1560,6 +1745,7 @@
         btn120.textContent = ab.targetSec !== 90 ? '120s 完整版 ✓' : '切 120s 完整版';
         btn120.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, targetSec: 120 };
+          saveActiveStudio();
           renderABSection();
         });
         lenRow.append(btn90, btn120);
@@ -1585,6 +1771,7 @@
       playA.textContent = ab.activeTrack !== 'B' ? '正在听首录 A ✓' : '切听首录 A';
       playA.addEventListener('click', () => {
         state.abTakes[item.qIndex] = { ...ab, activeTrack: 'A' };
+        saveActiveStudio();
         renderABSection();
       });
 
@@ -1596,6 +1783,7 @@
         playB.textContent = ab.activeTrack === 'B' ? '正在听二录 B ✓' : '切听二录 B';
         playB.addEventListener('click', () => {
           state.abTakes[item.qIndex] = { ...ab, activeTrack: 'B' };
+          saveActiveStudio();
           renderABSection();
         });
         controls.appendChild(playB);
@@ -1678,8 +1866,9 @@
           };
         }
       }
+      saveActiveStudio();
       renderABSection();
-      el('ab-verify-status').textContent = '二录批量验收完成！';
+      el('ab-verify-status').textContent = '二录对比验收完成！';
     } catch (err) {
       el('ab-verify-status').textContent = err.message || '验收失败，可保留本地 AB 回听对比。';
     } finally {
@@ -1689,7 +1878,9 @@
   }
 
   function renderTransferSection() {
-    const transfers = Array.isArray(state.dailyPack?.transfer) ? state.dailyPack.transfer : [];
+    const transfers = Array.isArray(state.transferPrompts) && state.transferPrompts.length
+      ? state.transferPrompts
+      : (Array.isArray(state.dailyPack?.transfer) ? state.dailyPack.transfer : []);
     const list = el('transfer-list');
     if (!transfers.length) {
       const empty = document.createElement('p');
@@ -2046,6 +2237,60 @@
         }
       });
 
+      const reopenRow = document.createElement('div');
+      reopenRow.className = 'row top-gap-sm';
+      const reopenBtn = document.createElement('button');
+      reopenBtn.type = 'button';
+      reopenBtn.className = 'primary';
+      reopenBtn.textContent = '打开精修台继续练';
+      reopenBtn.addEventListener('click', async () => {
+        el('memory-dialog').close();
+        const activeSnap = loadActiveStudio();
+        if (activeSnap && activeSnap.sessionId && activeSnap.sessionId === ses.id) {
+          await restoreStudioSnapshot(activeSnap, true);
+          return;
+        }
+        const rebuiltSnap = {
+          sessionId: ses.id,
+          date: new Date(ses.createdAt || Date.now()).toISOString().slice(0, 10),
+          examMode: ses.part || 'part1',
+          examTitle: ses.topicTitle || '历史复盘',
+          queue: (ses.turns || []).map((t, i) => ({
+            qIndex: t.qIndex || (i + 1),
+            part: t.part || ses.part || 'part1',
+            topic: t.topic || ses.topicTitle || '',
+            question: t.question || '',
+            bullets: t.bullets || [],
+            targetSec: t.targetSec || [15, 25],
+            warnSec: t.warnSec || 30,
+            isFollowUp: Boolean(t.isFollowUp),
+            durationSec: t.durationSec || 0,
+            audioKey: t.audioKey || ''
+          })),
+          diagnosis: {
+            perQuestion: (ses.turns || []).map((t, i) => ({
+              qIndex: t.qIndex || (i + 1),
+              question: t.question || '',
+              durationSec: t.durationSec || 0,
+              transcript: t.transcript || '',
+              answeredDirectly: t.answeredDirectly !== false,
+              directAnswerNote: t.directAnswerNote || '',
+              timingNote: t.timingNote || ''
+            })),
+            bandSnapshot: ses.bandSnapshot || {},
+            fixes: ses.fixes || []
+          },
+          drillCounts: {},
+          abTakes: {},
+          transferPrompts: ses.transferPrompts || [],
+          transferTakes: {}
+        };
+        await restoreStudioSnapshot(rebuiltSnap, true);
+        renderResumeCard();
+      });
+      reopenRow.appendChild(reopenBtn);
+      box.appendChild(reopenRow);
+
       details.appendChild(box);
       return details;
     });
@@ -2313,8 +2558,26 @@
   });
   el('submit-pack-btn').addEventListener('click', submitPackToGemini);
 
+  // View 1 Resume events
+  el('resume-studio-btn').addEventListener('click', async () => {
+    unlockSpeech();
+    const snap = loadActiveStudio();
+    if (snap) await restoreStudioSnapshot(snap, false);
+  });
+  el('discard-studio-btn').addEventListener('click', () => {
+    if (!confirm('确定放弃未完成的精修与二录进度吗？')) return;
+    clearActiveStudio();
+  });
+
   // View 3 events
   el('studio-home-btn').addEventListener('click', () => {
+    saveActiveStudio();
+    renderHomeView();
+    renderResumeCard();
+    showView('home');
+  });
+  el('studio-complete-btn').addEventListener('click', () => {
+    clearActiveStudio();
     renderHomeView();
     showView('home');
   });
@@ -2329,9 +2592,11 @@
   el('clear-stats-btn').addEventListener('click', async () => {
     if (!confirm('确定清空本机保存的表达、学习画像、历史记录和录音缓存吗？')) return;
     localStorage.removeItem(DATA_STORAGE);
+    localStorage.removeItem(ACTIVE_STUDIO_STORAGE);
     await clearAllAudioBlobs();
     renderMemoryDrawer();
     renderWarmupList();
+    renderResumeCard();
   });
 
   // API Call D: Bottom SOS Drawer (Paraphrase-first Chinese help)
@@ -2443,5 +2708,6 @@
   updateCustomTopicsBadge();
   populateFreeTopics();
   renderMemoryDrawer();
+  renderResumeCard();
   loadDailyPack();
 })();
