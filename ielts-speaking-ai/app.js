@@ -64,7 +64,7 @@
   }
 
   function getModel() {
-    return el('model-select').value || sessionStorage.getItem(MODEL_STORAGE) || 'gemini-2.5-flash';
+    return el('model-select').value || sessionStorage.getItem(MODEL_STORAGE) || 'gemini-3.5-flash-lite';
   }
 
   function refreshKeyUi(autoCollapse = true) {
@@ -72,6 +72,8 @@
     const savedModel = sessionStorage.getItem(MODEL_STORAGE);
     if (savedModel && el('model-select').querySelector(`option[value="${savedModel}"]`)) {
       el('model-select').value = savedModel;
+    } else {
+      sessionStorage.setItem(MODEL_STORAGE, el('model-select').value || 'gemini-3.5-flash-lite');
     }
     if (key) {
       el('api-key').value = key;
@@ -186,7 +188,7 @@
       temperature,
       responseMimeType: 'application/json'
     };
-    if (model === 'gemini-2.5-flash') {
+    if (model.startsWith('gemini-2.5')) {
       generationConfig.thinkingConfig = { thinkingBudget: 0 };
     }
     const body = {
@@ -891,6 +893,51 @@
     } finally {
       btn.disabled = false;
       btn.textContent = '测试连接';
+    }
+  });
+
+  el('refresh-models-btn').addEventListener('click', async () => {
+    const val = el('api-key').value.trim();
+    if (val) sessionStorage.setItem(KEY_STORAGE, val);
+    const key = getApiKey();
+    if (!key) {
+      el('key-status').textContent = '请先填写并保存 API Key 再刷新模型列表。';
+      return;
+    }
+    const btn = el('refresh-models-btn');
+    btn.disabled = true;
+    btn.textContent = '获取中…';
+    el('key-status').textContent = '正在获取当前 Key 可用的模型列表…';
+    try {
+      const res = await fetchWithTimeout(
+        'https://generativelanguage.googleapis.com/v1beta/models',
+        { headers: { 'x-goog-api-key': key } },
+        15000
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+      const list = (data.models || [])
+        .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .filter(name => /gemini/i.test(name) && !/embedding|imagen|veo|tts|live/i.test(name));
+      if (!list.length) {
+        el('key-status').textContent = '未获取到可用的 Gemini generateContent 模型，请保持默认列表。';
+        return;
+      }
+      const current = getModel();
+      const select = el('model-select');
+      select.replaceChildren(...list.map(name => new Option(name, name)));
+      if (list.includes(current)) select.value = current;
+      else if (list.includes('gemini-3.5-flash-lite')) select.value = 'gemini-3.5-flash-lite';
+      sessionStorage.setItem(MODEL_STORAGE, select.value);
+      el('key-status').textContent = `已刷新，共发现 ${list.length} 个可用模型，当前选中：${select.value}。`;
+    } catch (err) {
+      el('key-status').textContent = `获取模型列表失败：${err.message}`;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '刷新模型列表';
     }
   });
 

@@ -7,7 +7,7 @@
   <title>雅思口语 · AI 语音考官</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=3"></script>
+  <script defer src="app.js?v=4"></script>
 </head>
 <body>
   <header class="wrap brand">
@@ -34,14 +34,15 @@
           <div class="grid-2">
             <label for="model-select">模型
               <select id="model-select">
-                <option value="gemini-2.5-flash">gemini-2.5-flash（推荐 · 快且省额度）</option>
-                <option value="gemini-2.5-pro">gemini-2.5-pro（更细腻 · 较慢）</option>
-                <option value="gemini-2.0-flash">gemini-2.0-flash（备用）</option>
+                <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（推荐 · 支持音频 · 最快最省）</option>
+                <option value="gemini-3.6-flash">gemini-3.6-flash（进阶 Flash · 支持音频）</option>
+                <option value="gemini-3.8-flash">gemini-3.8-flash（最新旗舰 Flash · 支持音频）</option>
               </select>
             </label>
             <div class="row align-end">
               <button id="save-key-btn" class="primary" type="button">保存 Key</button>
               <button id="test-key-btn" type="button">测试连接</button>
+              <button id="refresh-models-btn" type="button">刷新模型列表</button>
               <button id="clear-key-btn" type="button">清除</button>
             </div>
           </div>
