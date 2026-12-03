@@ -850,14 +850,19 @@
     renderPaceMeter(item.durationSec || 0, item);
     el('vol-bar').style.width = '0%';
 
+    const isFullMock = state.examMode === 'full_mock';
     const hasAudio = Boolean(item.blob);
-    el('exam-rerecord-btn').hidden = !hasAudio;
+    el('open-sos-btn').hidden = isFullMock;
+    el('exam-rerecord-btn').hidden = isFullMock || !hasAudio;
     el('exam-next-btn').disabled = !hasAudio;
     el('exam-next-btn').textContent = state.currentIdx === state.queue.length - 1 ? '完成全部录音 → 自听' : '下一题';
-    el('exam-rec-btn').textContent = hasAudio ? '重新录制本题' : '开始录音作答';
+    el('exam-rec-btn').disabled = isFullMock && hasAudio;
+    el('exam-rec-btn').textContent = hasAudio
+      ? (isFullMock ? '本题已录完（模考不可重录）' : '重新录制本题')
+      : '开始录音作答';
     el('exam-status').textContent = hasAudio
-      ? `本题已录好（${item.durationSec.toFixed(1)} 秒），可点「下一题」或重录。`
-      : '听完英文提问后，点「开始录音作答」（0 Token 本地录制）。';
+      ? (isFullMock ? `本题已录好（${item.durationSec.toFixed(1)} 秒），请直接点「下一题」。` : `本题已录好（${item.durationSec.toFixed(1)} 秒），可点「下一题」或重录。`)
+      : (isFullMock ? '全真模考模式（禁用重录与中文救急），听完请一次录完。' : '听完英文提问后，点「开始录音作答」（0 Token 本地录制）。');
 
     speakEnglish(item.question);
   }
@@ -865,8 +870,10 @@
   function showSelfListenStage() {
     stopSpeaking();
     stopP2PrepTimer();
+    const isFullMock = state.examMode === 'full_mock';
     el('exam-live-stage').hidden = true;
     el('exam-review-stage').hidden = false;
+    el('back-to-questions-btn').hidden = isFullMock;
 
     const list = el('self-listen-list');
     list.replaceChildren();
@@ -879,16 +886,19 @@
       head.className = 'row space-between';
       const title = document.createElement('strong');
       title.textContent = `Q${idx + 1}（${item.part.toUpperCase()} · ${(item.durationSec || 0).toFixed(1)} 秒）`;
-      const reBtn = document.createElement('button');
-      reBtn.type = 'button';
-      reBtn.textContent = '跳回重录';
-      reBtn.addEventListener('click', () => {
-        state.currentIdx = idx;
-        el('exam-review-stage').hidden = true;
-        el('exam-live-stage').hidden = false;
-        renderCurrentQuestion();
-      });
-      head.append(title, reBtn);
+      head.appendChild(title);
+      if (!isFullMock) {
+        const reBtn = document.createElement('button');
+        reBtn.type = 'button';
+        reBtn.textContent = '跳回重录';
+        reBtn.addEventListener('click', () => {
+          state.currentIdx = idx;
+          el('exam-review-stage').hidden = true;
+          el('exam-live-stage').hidden = false;
+          renderCurrentQuestion();
+        });
+        head.appendChild(reBtn);
+      }
 
       const qP = document.createElement('p');
       qP.className = 'sub';
