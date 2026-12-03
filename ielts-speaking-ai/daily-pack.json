@@ -1,74 +1,74 @@
 {
-  "date": "2026-12-03",
-  "packTitle": "日常饮食与校园生活 · 纠偏强化课",
+  "date": "2026-12-04",
+  "packTitle": "日常出行与地铁 · GRA 三大惯性专项纠偏",
   "mode": "part1",
   "estimatedMinutes": 35,
   "warmup": [
     {
-      "id": "w1-repair-is-have",
+      "id": "w-20261204-repair",
       "type": "repair",
-      "errorTag": "GRA · 避免 is + 实义动词叠用",
-      "brokenEn": "The soup is have a special flavour, and it help me to do is it very fast.",
-      "highlight": "is have / help me to do is it",
+      "errorTag": "GRA · 避免 be + 实义动词叠用 / 漏介词",
+      "brokenEn": "Many family members just was see their phones and do not talk each other.",
+      "highlight": "just was see / talk each other",
       "timeLimitSec": 8,
-      "safeEn": "The soup has a special flavour, and it helps me finish lunch quickly.",
-      "upgradeEn": "Its broth has a really distinctive flavour, and eating there saves me a lot of time.",
-      "note": "一般现在时直接用实义动词 has / helps，不要在前面多塞一个 is。"
+      "safeEn": "Many family members just look at their phones and don't talk to each other.",
+      "upgradeEn": "Many family members simply stay glued to their phones instead of talking to each other.",
+      "note": "去掉多余的 was，just 后直接跟实义动词；talk 和 each other 之间必须加 to。"
     },
     {
-      "id": "w2-rapid-choose-not-to",
+      "id": "w-20261204-rapid",
       "type": "rapid_qa",
-      "errorTag": "GRA/FC · 正面回应 + choose not to",
-      "questionEn": "Do you usually eat near your dormitory, or do you prefer cooking for yourself?",
-      "mustUseChunk": "choose not to",
+      "errorTag": "GRA · 不定代词三单漏s / 介词搭配",
+      "questionEn": "Why is it hard for modern families to share meals together?",
+      "mustUseChunk": "everyone has / at the same table",
       "timeLimitSec": 15,
-      "safeEn": "I usually eat near my dorm and choose not to cook, because my room has no kitchen.",
-      "upgradeEn": "I normally eat out near my dorm and choose not to cook for myself, since cooking isn't allowed there.",
-      "note": "先用前 3 秒正面选边（eat near my dorm），再用 choose NOT to + 动词原形，别说 choose do not。"
+      "safeEn": "Because everyone has their own schedule, so it's hard to sit at the same table for dinner.",
+      "upgradeEn": "Because everyone has a packed schedule to juggle, family members rarely sit down at the same dinner table.",
+      "note": "把 everyone has 当成一个词连读；餐桌旁用 at the same table，三餐前用 for dinner。"
     },
     {
-      "id": "w3-paraphrase-cookery",
+      "id": "w-20261204-para",
       "type": "paraphrase",
-      "errorTag": "LR · 卡词绕述 Paraphrase",
-      "conceptZh": "想表达“宿舍没有做饭设备 / 也没法自己写程序处理”，卡词时用简单英文绕过去",
-      "tabooWords": ["cookery", "compute a program"],
+      "errorTag": "GRA · 中式主语直译 / 介词搭配",
+      "conceptZh": "年轻人工作太忙没法自己做饭，所以午饭和晚饭常点外卖",
+      "tabooWords": ["It is too busy for", "in lunch"],
       "timeLimitSec": 10,
-      "safeEn": "I don't have any cooking tools in my room, and I don't know how to build a simple tool on my computer.",
-      "upgradeEn": "My dorm lacks basic kitchen equipment, and I haven't learned how to write code for a simple app yet.",
-      "note": "想不起高级词就拆成最朴素的动宾短语：cooking tools / kitchen equipment、write code / build a tool。"
+      "safeEn": "Young people are too busy to cook, so they often order takeaways for lunch or dinner.",
+      "upgradeEn": "Young workers lead such busy lives that they rely heavily on takeaways for lunch and dinner.",
+      "note": "永远用人作主语（Young people are too busy to...），三餐前用 for。"
     }
   ],
   "tasks": {
     "part1": {
-      "topic": "Cooking & Eating Out（日常饮食与外食）",
+      "topic": "Public Transport & Daily Commuting（日常出行与地铁）",
       "questions": [
-        "Do you usually eat near your dormitory, or do you travel further for meals?",
-        "Why do you prefer eating out rather than cooking for yourself?",
-        "Is there a local dish you never get tired of eating? What makes it special?",
-        "Would you like to learn how to cook properly after you move to your own place?"
+        "How do you usually travel around your city or campus?",
+        "Do you prefer taking the subway or the bus? Why?",
+        "What do you usually do during a long subway or train ride?",
+        "Do you think public transport in your city needs any improvements?"
       ],
       "targetSec": [15, 25],
       "warnSec": 30
     },
     "part2": {
-      "title": "A practical skill you would like to learn",
-      "cue": "Describe a practical skill you would like to learn.",
+      "title": "A long journey you enjoyed",
+      "cue": "Describe a long journey you enjoyed.",
       "bullets": [
-        "what the skill is",
-        "where or how you could learn it",
-        "how difficult you think it might be",
-        "and explain why you would like to learn this skill."
+        "where you went and how you travelled",
+        "who you went with",
+        "what you did during the journey",
+        "and explain why you enjoyed this journey"
       ],
       "prepSec": 60,
       "speakSec": 120,
-      "followUp": "Do you think this skill would also help you save time or money in daily life?"
+      "followUp": "Do you prefer travelling alone or with friends on long trips?"
     },
     "part3": {
-      "topic": "Food Habits & Practical Life Skills",
+      "topic": "Public Transport & Modern Travel",
       "seedQuestions": [
-        "Why do many university students and young workers rely heavily on eating out or takeaways?",
-        "Should universities or schools do more to teach basic practical skills like cooking?",
-        "How do busy modern lifestyles change the way families share meals together?"
+        "Why do many people still prefer driving private cars even when public transport is convenient?",
+        "How has technology changed the way people pass time during long journeys?",
+        "Should cities invest more money in expanding subways or building wider roads?"
       ],
       "enableDynamicFollowUp": true
     }
@@ -76,13 +76,13 @@
   "transfer": [
     {
       "part": "part1",
-      "prompt": "How do you usually spend your time when you have a really busy weekday?",
-      "hint": "迁移练习：直接正面回应 + 使用 choose not to / save time / convenient。"
+      "prompt": "Is traffic usually heavy where you live, especially during rush hour?",
+      "hint": "15–25 秒：首句直接回应 + 1 个具体场景，注意用人作主语（People are too rushed...）和三单 s。"
     },
     {
       "part": "part3",
-      "prompt": "Why are some people willing to spend more time travelling just to eat a particular meal?",
-      "hint": "迁移练习：把你熟悉的安徽面经历抽象成一般观点（distinctive flavour / worth the trip）。"
+      "prompt": "Do you think public transport will become completely free in big cities in the future?",
+      "hint": "观点 → 原因/对比 → 例外条件；刻意放慢 15% 语速，防止 is/was + 动词原形。"
     }
   ]
 }
