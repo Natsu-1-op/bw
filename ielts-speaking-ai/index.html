@@ -2,12 +2,12 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f5f7fb">
   <title>雅思口语 · AI 语音考官</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=5"></script>
+  <script defer src="app.js?v=6"></script>
 </head>
 <body>
   <header class="wrap brand">
@@ -55,7 +55,7 @@
       <div class="grid-2">
         <label for="part-select">题型部分
           <select id="part-select">
-            <option value="part1">Part 1 · 日常问答（短答追问）</option>
+            <option value="part1">Part 1 · 日常问答（目标 15–25 秒/答）</option>
             <option value="part2">Part 2 · 个人陈述（1分准备 + 2分长答）</option>
             <option value="part3">Part 3 · 深度讨论（观点追问）</option>
           </select>
@@ -80,11 +80,12 @@
       <p id="setup-status" class="sub" role="status"></p>
     </section>
 
-    <section id="session-card" class="card" hidden aria-label="口语对话区">
+    <section id="session-card" class="card session-card" hidden aria-label="口语对话区">
       <div class="session-head">
         <div>
           <span id="session-badge" class="badge accent">Part 1</span>
           <strong id="session-topic" class="session-title"></strong>
+          <span id="round-turn-badge" class="badge">0 / 4 答</span>
         </div>
         <div class="row">
           <button id="replay-q-btn" type="button">重听提问</button>
@@ -149,7 +150,7 @@
         </div>
       </section>
 
-      <div class="action-bar">
+      <div class="action-bar sticky-actions">
         <div class="row">
           <button id="record-btn" class="primary big-btn" type="button">开始回答</button>
           <button id="cancel-rec-btn" type="button" hidden>重录</button>
@@ -188,21 +189,41 @@
       </div>
     </section>
 
-    <section class="card">
-      <details id="queue-panel" class="reference management">
-        <summary class="panel-summary">
-          <span>待复测表达与客观指标</span>
-          <span id="queue-count" class="badge">0 条</span>
-        </summary>
-        <div class="panel-body">
-          <div id="metrics-grid" class="metrics-grid"></div>
-          <div id="phrase-list" class="phrase-list"></div>
-          <div class="row top-gap">
-            <button id="clear-stats-btn" type="button">清空本地记录</button>
-            <a class="button" href="../ielts-speaking/">去「一天一点」练跟读</a>
-          </div>
+    <section class="card" aria-label="记忆与复习中心">
+      <div class="session-head">
+        <div>
+          <strong>口语记忆中心</strong>
+          <span id="queue-count" class="badge">0 条表达</span>
         </div>
-      </details>
+        <div class="row">
+          <button id="export-md-btn" type="button">导出本周记录 (.md)</button>
+        </div>
+      </div>
+
+      <div id="metrics-grid" class="metrics-grid top-gap"></div>
+
+      <div class="tabs top-gap" role="tablist" aria-label="记忆内容分类">
+        <button id="tab-phrases-btn" class="tab-btn active" type="button" role="tab" aria-selected="true">待复测表达</button>
+        <button id="tab-profile-btn" class="tab-btn" type="button" role="tab" aria-selected="false">学习画像与错因</button>
+        <button id="tab-history-btn" class="tab-btn" type="button" role="tab" aria-selected="false">最近练习回放</button>
+      </div>
+
+      <div id="tab-phrases" class="tab-panel top-gap">
+        <div id="phrase-list" class="phrase-list"></div>
+      </div>
+
+      <div id="tab-profile" class="tab-panel top-gap" hidden>
+        <div id="profile-panel" class="profile-panel"></div>
+      </div>
+
+      <div id="tab-history" class="tab-panel top-gap" hidden>
+        <div id="history-list" class="history-list"></div>
+      </div>
+
+      <div class="row top-gap">
+        <button id="clear-stats-btn" type="button">清空本机记忆</button>
+        <a class="button" href="../ielts-speaking/">去「一天一点」练跟读</a>
+      </div>
     </section>
   </main>
 </body>

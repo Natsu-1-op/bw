@@ -5,6 +5,13 @@
   const KEY_STORAGE = 'ielts_speaking_gemini_key';
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
   const DATA_STORAGE = 'ielts_speaking_ai_data_v1';
+  const IDB_NAME = 'ielts-speaking-ai-recordings';
+  const IDB_STORE = 'blobs';
+  const MAX_SESSIONS = 15;
+  const MAX_FACTS = 12;
+  const MAX_PATTERNS = 12;
+  const MAX_AUDIO_BLOBS = 30;
+  const MAX_AUDIO_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
   const state = {
     part: 'part1',
@@ -26,31 +33,120 @@
     p2RemainSec: 0,
     busy: false,
     objectUrls: [],
-    reviewData: null
+    historyObjectUrls: [],
+    reviewData: null,
+    roundSaved: false,
+    activeTab: 'phrases'
   };
 
+  // IndexedDB helpers for local audio persistence
+  const audioDbPromise = (() => {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    return new Promise(resolve => {
+      const req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(IDB_STORE)) {
+          db.createObjectStore(IDB_STORE, { keyPath: 'key' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  })();
+
+  async function saveAudioBlob(key, blob) {
+    const db = await audioDbPromise;
+    if (!db || !blob) return false;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put({ key, blob, createdAt: Date.now() });
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function loadAudioBlob(key) {
+    const db = await audioDbPromise;
+    if (!db || !key) return null;
+    return new Promise(resolve => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result?.blob || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+  }
+
+  async function pruneAudioBlobs() {
+    const db = await audioDbPromise;
+    if (!db) return;
+    try {
+      const items = await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+      if (!items.length) return;
+      const cutoff = Date.now() - MAX_AUDIO_AGE_MS;
+      items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      const toDelete = items
+        .filter((item, idx) => idx >= MAX_AUDIO_BLOBS || (item.createdAt || 0) < cutoff)
+        .map(item => item.key);
+      if (!toDelete.length) return;
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_STORE);
+      for (const key of toDelete) store.delete(key);
+    } catch (e) {}
+  }
+
+  async function clearAllAudioBlobs() {
+    const db = await audioDbPromise;
+    if (!db) return;
+    try {
+      const tx = db.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).clear();
+    } catch (e) {}
+  }
+
   function loadData() {
+    const fallback = {
+      stats: { rounds: 0, answers: 0, durationSec: 0, helpCalls: 0, helpLevelSum: 0, unclearCount: 0 },
+      phrases: [],
+      profile: { facts: [], errorPatterns: [] },
+      sessions: []
+    };
     try {
       const raw = localStorage.getItem(DATA_STORAGE);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        return {
-          stats: {
-            rounds: Number(parsed?.stats?.rounds) || 0,
-            answers: Number(parsed?.stats?.answers) || 0,
-            durationSec: Number(parsed?.stats?.durationSec) || 0,
-            helpCalls: Number(parsed?.stats?.helpCalls) || 0,
-            helpLevelSum: Number(parsed?.stats?.helpLevelSum) || 0,
-            unclearCount: Number(parsed?.stats?.unclearCount) || 0
-          },
-          phrases: Array.isArray(parsed?.phrases) ? parsed.phrases : []
-        };
-      }
-    } catch (e) {}
-    return {
-      stats: { rounds: 0, answers: 0, durationSec: 0, helpCalls: 0, helpLevelSum: 0, unclearCount: 0 },
-      phrases: []
-    };
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        stats: {
+          rounds: Number(parsed?.stats?.rounds) || 0,
+          answers: Number(parsed?.stats?.answers) || 0,
+          durationSec: Number(parsed?.stats?.durationSec) || 0,
+          helpCalls: Number(parsed?.stats?.helpCalls) || 0,
+          helpLevelSum: Number(parsed?.stats?.helpLevelSum) || 0,
+          unclearCount: Number(parsed?.stats?.unclearCount) || 0
+        },
+        phrases: Array.isArray(parsed?.phrases) ? parsed.phrases : [],
+        profile: {
+          facts: Array.isArray(parsed?.profile?.facts) ? parsed.profile.facts : [],
+          errorPatterns: Array.isArray(parsed?.profile?.errorPatterns) ? parsed.profile.errorPatterns : []
+        },
+        sessions: Array.isArray(parsed?.sessions) ? parsed.sessions : []
+      };
+    } catch (e) {
+      return fallback;
+    }
   }
 
   function saveData(data) {
@@ -100,6 +196,12 @@
     const m = Math.floor(s / 60);
     const r = s % 60;
     return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+  }
+
+  function formatDateTime(ts) {
+    const d = new Date(ts);
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   function unlockSpeech() {
@@ -172,7 +274,7 @@
       if (err && err.name === 'AbortError') {
         throw new Error('请求超时（未收到 Google 服务器响应），请检查代理/VPN 是否放行 googleapis.com 后重试。');
       }
-      throw new Error(`网络连接失败（Failed to fetch）：请检查当前代理/VPN 是否覆盖 generativelanguage.googleapis.com，或是否给 Key 设了不匹配的网站域名限制。`);
+      throw new Error('网络连接失败（Failed to fetch）：请检查当前代理/VPN 是否覆盖 generativelanguage.googleapis.com，或是否给 Key 设了不匹配的网站域名限制。');
     } finally {
       clearTimeout(timer);
     }
@@ -256,6 +358,21 @@
     }
   }
 
+  function updateTurnBadge() {
+    const count = state.turns.filter(t => t.role === 'candidate').length;
+    const badge = el('round-turn-badge');
+    if (state.part === 'part2') {
+      badge.textContent = `已答 ${count} 轮`;
+      badge.className = 'badge';
+    } else {
+      badge.textContent = `${count} / 4 答`;
+      badge.className = count >= 4 ? 'badge ok' : 'badge';
+    }
+    const finishBtn = el('finish-round-btn');
+    if (count >= 4 && state.part !== 'part2') finishBtn.classList.add('ready-finish');
+    else finishBtn.classList.remove('ready-finish');
+  }
+
   function appendExaminerTurn(text) {
     state.turns.push({ role: 'examiner', text });
     const card = document.createElement('div');
@@ -279,8 +396,10 @@
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
-  function appendCandidateTurn({ audioUrl, durationSec, transcript, unclearCount }) {
-    state.turns.push({ role: 'candidate', durationSec, transcript, unclearCount, audioUrl });
+  function appendCandidateTurn({ audioUrl, audioKey, durationSec, transcript, unclearCount }) {
+    state.turns.push({ role: 'candidate', durationSec, transcript, unclearCount, audioUrl, audioKey });
+    updateTurnBadge();
+
     const card = document.createElement('div');
     card.className = 'turn candidate';
 
@@ -301,6 +420,14 @@
     audio.src = audioUrl;
 
     card.append(meta, p, audio);
+
+    if (state.part === 'part1' && durationSec > 30) {
+      const tip = document.createElement('span');
+      tip.className = 'duration-tip';
+      tip.textContent = `用时 ${durationSec.toFixed(0)} 秒：Part 1 建议控制在 15–25 秒，观点 + 1 句细节即可，避免跑题。`;
+      card.appendChild(tip);
+    }
+
     el('timeline').appendChild(card);
     card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
@@ -386,6 +513,7 @@
     state.helpLevelSumInRound = 0;
     state.currentHelp = null;
     state.reviewData = null;
+    state.roundSaved = false;
 
     state.part = part;
     state.topic = topic;
@@ -405,6 +533,7 @@
     el('session-badge').textContent = partLabel;
     el('session-topic').textContent = customQuestion ? '相近题复测' : (topic ? topic.title : '');
     el('p2-timer').hidden = part !== 'part2';
+    updateTurnBadge();
 
     let firstQuestion = customQuestion || '';
     let bullets = [];
@@ -521,12 +650,29 @@
     }
   }
 
+  function buildProfileContext(data) {
+    const facts = (data.profile?.facts || []).slice(0, MAX_FACTS);
+    const duePhrases = (data.phrases || [])
+      .filter(p => p.status !== 'independent')
+      .slice(-3)
+      .map(p => `${p.zh} -> ${p.easySentence || p.keywords}`);
+    return {
+      factsText: facts.length ? `Known candidate background facts (do NOT re-ask basics you already know; build on them naturally):\n- ${facts.join('\n- ')}` : '',
+      phrasesText: duePhrases.length ? `Expressions the candidate recently learned (gently steer follow-ups so they can reuse them if natural):\n- ${duePhrases.join('\n- ')}` : ''
+    };
+  }
+
   async function handleCandidateAudio(blob, mimeType, durationSec) {
     const audioUrl = URL.createObjectURL(blob);
     state.objectUrls.push(audioUrl);
-    setBusy(true, '正在上传语音并由 Gemini Flash 逐字识别与生成追问…');
+    const audioKey = `aud_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    saveAudioBlob(audioKey, blob);
+
+    setBusy(true, '正在上传语音并由 Gemini 逐字识别与生成追问…');
     try {
       const base64 = await blobToBase64(blob);
+      const data = loadData();
+      const { factsText, phrasesText } = buildProfileContext(data);
       const candidateCount = state.turns.filter(t => t.role === 'candidate').length + 1;
       const remainingQuestions = state.topic?.questions
         ? state.topic.questions.filter(q => q !== state.currentQuestion && !state.turns.some(t => t.text === q))
@@ -534,21 +680,24 @@
       const historyText = state.turns
         .map(t => (t.role === 'examiner' ? `Examiner: ${t.text}` : `Candidate: ${t.transcript}`))
         .join('\n');
+
       const prompt = [
         `Current IELTS Speaking (${state.part.toUpperCase()}) prompt shown to candidate:`,
         state.currentQuestion,
         state.part === 'part2' && state.topic?.bullets ? `Cue bullets: ${state.topic.bullets.join('; ')}` : '',
+        factsText,
+        phrasesText,
         historyText ? `Previous conversation:\n${historyText}` : '',
-        remainingQuestions.length ? `Unused topic questions for natural transition if needed:\n- ${remainingQuestions.join('\n- ')}` : '',
+        remainingQuestions.length ? `Unused topic questions for natural transition:\n- ${remainingQuestions.join('\n- ')}` : '',
         `Candidate answer number in this round: ${candidateCount}.`,
         'Listen to the attached candidate audio and respond ONLY with a JSON object with keys:',
         '- "transcript": STRICTLY VERBATIM transcription of the candidate audio. Preserve ALL grammar errors, incomplete sentences, false starts, repetitions, filler words (um, uh), and any Chinese words spoken. NEVER fix or polish their English. Mark genuinely unintelligible segments as [unclear].',
         '- "unclear_count": integer count of [unclear] markers in transcript.',
-        '- "examiner_reply": You MUST ask the candidate a clear question ending with a question mark ("?"). Never respond with only a statement or acknowledgement like "Ah, I see. So you are willing to...". Either acknowledge briefly (max 4 words) and ask 1 specific follow-up question reacting to what they just said, OR after 2 turns on the same point smoothly ask the next unused topic question from the list above.'
+        '- "examiner_reply": You MUST ask the candidate a clear question ending with a question mark ("?"). Never respond with only a statement or acknowledgement. Either acknowledge briefly (max 4 words) and ask 1 specific follow-up question reacting to what they just said, OR after 2 turns on the same point smoothly ask the next unused topic question.'
       ].filter(Boolean).join('\n\n');
 
       const result = await callGemini({
-        systemInstruction: 'You are a supportive yet realistic IELTS Speaking examiner and strict verbatim transcriber. Accuracy of verbatim transcription is critical: never silently correct candidate mistakes. Your examiner_reply MUST ALWAYS end with an explicit question ("?") for the candidate to answer next.',
+        systemInstruction: 'You are a supportive yet realistic IELTS Speaking examiner and strict verbatim transcriber. Accuracy of verbatim transcription is critical: never silently correct candidate mistakes. Your examiner_reply MUST ALWAYS end with an explicit question ("?").',
         parts: [
           { text: prompt },
           { inlineData: { mimeType, data: base64 } }
@@ -566,13 +715,18 @@
         reply = `${reply} ${nextPrompt}`;
       }
 
-      appendCandidateTurn({ audioUrl, durationSec, transcript, unclearCount });
+      appendCandidateTurn({ audioUrl, audioKey, durationSec, transcript, unclearCount });
       state.currentQuestion = reply;
       el('current-question').textContent = reply;
       el('cue-bullets').hidden = true;
       appendExaminerTurn(reply);
       speakEnglish(reply);
-      setBusy(false, '可以点击「开始回答」继续作答，或随时点「结束本轮并点评」。');
+
+      const newCount = state.turns.filter(t => t.role === 'candidate').length;
+      const doneMsg = newCount >= 4 && state.part !== 'part2'
+        ? '已答满 4 轮，建议点「结束本轮并点评」看看综合反馈（也可继续追问）。'
+        : '可以点击「开始回答」继续作答，或随时点「结束本轮并点评」。';
+      setBusy(false, doneMsg);
     } catch (err) {
       setBusy(false, err.message || '处理录音失败，请检查 Key 或网络后重试。');
     }
@@ -644,51 +798,120 @@
     await requestChineseHelp({ blob, mimeType });
   }
 
+  function mergeProfileUpdates(data, review) {
+    const facts = data.profile.facts || [];
+    const incomingFacts = Array.isArray(review.new_facts) ? review.new_facts : [];
+    for (const raw of incomingFacts) {
+      const clean = String(raw || '').trim();
+      if (!clean) continue;
+      if (!facts.some(f => f === clean || f.includes(clean) || clean.includes(f))) {
+        facts.push(clean);
+      }
+    }
+    data.profile.facts = facts.slice(-MAX_FACTS);
+
+    let patternCount = 0;
+    const ep = review.error_pattern;
+    if (ep && (ep.label || ep.key)) {
+      const key = String(ep.key || ep.label).trim().toLowerCase();
+      const label = String(ep.label || ep.key).trim();
+      const example = String(ep.example || review.original_excerpt || '').trim();
+      const patterns = data.profile.errorPatterns || [];
+      const existing = patterns.find(p => p.key === key || p.label === label);
+      if (existing) {
+        existing.count = (Number(existing.count) || 1) + 1;
+        existing.lastSeen = Date.now();
+        if (example) existing.example = example;
+        patternCount = existing.count;
+      } else {
+        patterns.push({ key, label, example, count: 1, lastSeen: Date.now() });
+        patternCount = 1;
+      }
+      patterns.sort((a, b) => (b.count - a.count) || (b.lastSeen - a.lastSeen));
+      data.profile.errorPatterns = patterns.slice(0, MAX_PATTERNS);
+    }
+    return patternCount;
+  }
+
   async function finishRoundAndReview() {
     const candidateTurns = state.turns.filter(t => t.role === 'candidate');
     if (!candidateTurns.length) return;
-    setBusy(true, '正在生成本轮单点反馈（只抓最影响交流的 1 处）…');
+    setBusy(true, '正在生成本轮单点反馈与学习画像更新…');
     try {
+      const data = loadData();
       const dialogue = state.turns
         .map((t, idx) => t.role === 'examiner'
           ? `[Examiner] ${t.text}`
           : `[Candidate #${idx + 1}, ${t.durationSec.toFixed(1)}s] ${t.transcript}`)
         .join('\n');
 
+      const existingFacts = (data.profile.facts || []).join('；');
+      const existingPatterns = (data.profile.errorPatterns || [])
+        .map(p => `${p.key}: ${p.label}`)
+        .join(' | ');
+
       const prompt = [
         `IELTS Speaking Practice (${state.part.toUpperCase()} - ${state.topic ? state.topic.title : 'Retest'})`,
         `Dialogue:\n${dialogue}`,
+        existingFacts ? `Already known personal facts (do NOT repeat these in new_facts): ${existingFacts}` : '',
+        existingPatterns ? `Existing error pattern keys (reuse a matching key if the same mistake category happens again): ${existingPatterns}` : '',
         'Return ONLY a JSON object for focused coaching (NO numeric band scores here):',
+        '- "answered_directly": {"ok": boolean, "note": short Chinese note checking whether the candidate directly answered every examiner question rather than drifting off-topic}.',
         '- "clarity_summary": brief Chinese note on speech clarity based objectively on [unclear] markers or hesitations.',
-        '- "focus_point_title": short Chinese title for the SINGLE most impactful point to fix (e.g. "补充具体细节" / "过去时态保持一致" / "替换中式直译").',
+        '- "focus_point_title": short Chinese title for the SINGLE most impactful point to fix.',
         '- "original_excerpt": exact verbatim quote from candidate turns showing that issue.',
         '- "issue_reason": 1-2 sentences in Chinese explaining objectively why improving this helps communication.',
         '- "improved_sentence": one natural spoken English revision the candidate can immediately say aloud.',
+        '- "error_pattern": {"key": short snake_case English key like "be_plus_verb" or "verb_do_not_collocation", "label": concise Chinese error label, "example": short verbatim error excerpt}.',
+        '- "new_facts": array of 0-2 very short Chinese personal facts about the candidate worth remembering for future sessions (empty [] if nothing new).',
         '- "retest_question": one fresh, slightly rephrased IELTS speaking question on a similar theme to test independent production right away.'
-      ].join('\n\n');
+      ].filter(Boolean).join('\n\n');
 
       const review = await callGemini({
-        systemInstruction: 'You are an encouraging, concise IELTS speaking coach. Focus strictly on ONE most valuable improvement based on verbatim evidence. Do not invent errors not present in the transcript.',
+        systemInstruction: 'You are an encouraging, concise IELTS speaking coach. Focus strictly on ONE most valuable improvement based on verbatim evidence. Never invent errors not present in the transcript.',
         parts: [{ text: prompt }],
         temperature: 0.35
       });
 
+      const patternCount = mergeProfileUpdates(data, review);
+      review._patternCount = patternCount;
       state.reviewData = review;
       renderReviewCard(review);
 
-      const data = loadData();
-      const totalDur = candidateTurns.reduce((acc, t) => acc + t.durationSec, 0);
-      const totalUnclear = candidateTurns.reduce((acc, t) => acc + (t.unclearCount || 0), 0);
-      data.stats.rounds += 1;
-      data.stats.answers += candidateTurns.length;
-      data.stats.durationSec += totalDur;
-      data.stats.helpCalls += state.helpCountInRound;
-      data.stats.helpLevelSum += state.helpLevelSumInRound;
-      data.stats.unclearCount += totalUnclear;
-      saveData(data);
-      renderQueueAndMetrics();
+      if (!state.roundSaved) {
+        const totalDur = candidateTurns.reduce((acc, t) => acc + t.durationSec, 0);
+        const totalUnclear = candidateTurns.reduce((acc, t) => acc + (t.unclearCount || 0), 0);
+        data.stats.rounds += 1;
+        data.stats.answers += candidateTurns.length;
+        data.stats.durationSec += totalDur;
+        data.stats.helpCalls += state.helpCountInRound;
+        data.stats.helpLevelSum += state.helpLevelSumInRound;
+        data.stats.unclearCount += totalUnclear;
 
-      setBusy(false, '本轮点评已生成，建议先针对这 1 处重说一遍。');
+        data.sessions.unshift({
+          id: `ses_${Date.now()}`,
+          createdAt: Date.now(),
+          part: state.part,
+          topicTitle: state.topic ? state.topic.title : '相近题复测',
+          turns: state.turns.map(t => ({
+            role: t.role,
+            text: t.text || '',
+            transcript: t.transcript || '',
+            durationSec: t.durationSec || 0,
+            unclearCount: t.unclearCount || 0,
+            audioKey: t.audioKey || ''
+          })),
+          review
+        });
+        data.sessions = data.sessions.slice(0, MAX_SESSIONS);
+        state.roundSaved = true;
+      }
+
+      saveData(data);
+      pruneAudioBlobs();
+      renderMemoryHub();
+
+      setBusy(false, '本轮点评与学习画像已保存，建议先针对这 1 处重说一遍。');
     } catch (err) {
       setBusy(false, err.message || '生成点评失败，请重试。');
     }
@@ -698,9 +921,9 @@
     const body = el('review-body');
     body.replaceChildren();
 
-    const makeBlock = (title, contentText, withSpeakBtn = false) => {
+    const makeBlock = (title, contentText, { withSpeakBtn = false, tone = '' } = {}) => {
       const div = document.createElement('div');
-      div.className = 'review-item';
+      div.className = 'review-item' + (tone ? ' ' + tone : '');
       const strong = document.createElement('strong');
       strong.textContent = title;
       const p = document.createElement('p');
@@ -717,11 +940,18 @@
       return div;
     };
 
+    const directOk = review.answered_directly?.ok !== false;
+    const directText = review.answered_directly?.note || (directOk ? '已正面回应考官问题。' : '部分回答偏离了问题的核心焦点。');
+    const countNote = review._patternCount > 1 && review.error_pattern?.label
+      ? `\n（错因提醒：「${review.error_pattern.label}」已累计出现 ${review._patternCount} 次）`
+      : '';
+
     body.append(
+      makeBlock(directOk ? '是否正面回答问题：是' : '是否正面回答问题：有偏题', directText, { tone: directOk ? '' : 'warn-box' }),
       makeBlock('客观可懂度检查', review.clarity_summary),
       makeBlock(`本次只改这 1 处：${review.focus_point_title || '核心改法'}`,
-        `原话：${review.original_excerpt || '（见上方转写）'}\n建议原因：${review.issue_reason || ''}`),
-      makeBlock('顺口改法示范（可直接跟读重说）', review.improved_sentence, true)
+        `原话：${review.original_excerpt || '（见上方转写）'}\n建议原因：${review.issue_reason || ''}${countNote}`, { tone: 'highlight' }),
+      makeBlock('顺口改法示范（可直接跟读重说）', review.improved_sentence, { withSpeakBtn: true })
     );
 
     el('retry-box').hidden = false;
@@ -756,7 +986,30 @@
     }
   }
 
-  function renderQueueAndMetrics() {
+  function switchTab(tabName) {
+    state.activeTab = tabName;
+    const tabs = ['phrases', 'profile', 'history'];
+    for (const name of tabs) {
+      const active = name === tabName;
+      el(`tab-${name}`).hidden = !active;
+      const btn = el(`tab-${name}-btn`);
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+  }
+
+  function makeMetric(value, label) {
+    const div = document.createElement('div');
+    div.className = 'metric';
+    const strong = document.createElement('strong');
+    strong.textContent = value;
+    const span = document.createElement('span');
+    span.textContent = label;
+    div.append(strong, span);
+    return div;
+  }
+
+  function renderMemoryHub() {
     const data = loadData();
     const s = data.stats;
     const avgSec = s.answers ? (s.durationSec / s.answers).toFixed(1) + 's' : '—';
@@ -771,7 +1024,13 @@
       makeMetric(indepRate, `独立说出 (${indepCount}/${data.phrases.length})`)
     );
 
-    el('queue-count').textContent = `${data.phrases.length} 条`;
+    el('queue-count').textContent = `${data.phrases.length} 条表达 · ${data.sessions.length} 轮记录`;
+    renderPhrasesTab(data);
+    renderProfileTab(data);
+    renderHistoryTab(data);
+  }
+
+  function renderPhrasesTab(data) {
     const listEl = el('phrase-list');
     if (!data.phrases.length) {
       const empty = document.createElement('p');
@@ -833,7 +1092,7 @@
         if (target) {
           target.status = target.status === 'independent' ? 'guided' : 'independent';
           saveData(d);
-          renderQueueAndMetrics();
+          renderMemoryHub();
         }
       });
 
@@ -844,7 +1103,7 @@
         const d = loadData();
         d.phrases.splice(realIdx, 1);
         saveData(d);
-        renderQueueAndMetrics();
+        renderMemoryHub();
       });
 
       actions.append(toggleBtn, speakBtn, masterBtn, delBtn);
@@ -854,15 +1113,262 @@
     listEl.replaceChildren(...cards);
   }
 
-  function makeMetric(value, label) {
-    const div = document.createElement('div');
-    div.className = 'metric';
-    const strong = document.createElement('strong');
-    strong.textContent = value;
-    const span = document.createElement('span');
-    span.textContent = label;
-    div.append(strong, span);
-    return div;
+  function renderProfileTab(data) {
+    const panel = el('profile-panel');
+    panel.replaceChildren();
+
+    // Personal facts block
+    const factsBlock = document.createElement('div');
+    factsBlock.className = 'profile-block';
+    const factsTitle = document.createElement('strong');
+    factsTitle.textContent = '考官已记住的个人背景（避免重复盘问，最多 12 条）';
+    factsBlock.appendChild(factsTitle);
+
+    const facts = data.profile?.facts || [];
+    if (facts.length) {
+      const chips = document.createElement('div');
+      chips.className = 'chip-list';
+      facts.forEach((fact, idx) => {
+        const chip = document.createElement('span');
+        chip.className = 'fact-chip';
+        const txt = document.createElement('span');
+        txt.textContent = fact;
+        const rm = document.createElement('button');
+        rm.type = 'button';
+        rm.title = '删除这条背景';
+        rm.textContent = '×';
+        rm.addEventListener('click', () => {
+          const d = loadData();
+          d.profile.facts.splice(idx, 1);
+          saveData(d);
+          renderMemoryHub();
+        });
+        chip.append(txt, rm);
+        chips.appendChild(chip);
+      });
+      factsBlock.appendChild(chips);
+    } else {
+      const empty = document.createElement('p');
+      empty.className = 'sub';
+      empty.textContent = '每轮结束点评后会自动提炼你的个人背景，也可以手动补一条。';
+      factsBlock.appendChild(empty);
+    }
+
+    const addRow = document.createElement('div');
+    addRow.className = 'row top-gap-sm';
+    const factInput = document.createElement('input');
+    factInput.type = 'text';
+    factInput.placeholder = '手动记一条背景，例如：住宿舍没有厨具、喜欢安徽面';
+    factInput.style.flex = '1 1 220px';
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.textContent = '添加';
+    addBtn.addEventListener('click', () => {
+      const val = factInput.value.trim();
+      if (!val) return;
+      const d = loadData();
+      if (!d.profile.facts.includes(val)) {
+        d.profile.facts.push(val);
+        d.profile.facts = d.profile.facts.slice(-MAX_FACTS);
+        saveData(d);
+      }
+      renderMemoryHub();
+    });
+    addRow.append(factInput, addBtn);
+    factsBlock.appendChild(addRow);
+
+    // Error patterns block
+    const errBlock = document.createElement('div');
+    errBlock.className = 'profile-block';
+    const errTitle = document.createElement('strong');
+    errTitle.textContent = '高频错因累计';
+    errBlock.appendChild(errTitle);
+
+    const patterns = data.profile?.errorPatterns || [];
+    if (!patterns.length) {
+      const emptyErr = document.createElement('p');
+      emptyErr.className = 'sub';
+      emptyErr.textContent = '每轮点击「结束本轮并点评」后，会在这里累计你反复出现的语法/搭配习惯。';
+      errBlock.appendChild(emptyErr);
+    } else {
+      patterns.forEach((p, idx) => {
+        const row = document.createElement('div');
+        row.className = 'error-row';
+        const left = document.createElement('div');
+        const label = document.createElement('strong');
+        label.textContent = p.label;
+        const ex = document.createElement('p');
+        ex.className = 'sub';
+        ex.textContent = p.example ? `例句：${p.example}` : '';
+        left.append(label, ex);
+
+        const right = document.createElement('div');
+        right.className = 'row';
+        const countBadge = document.createElement('span');
+        countBadge.className = p.count >= 2 ? 'badge warn-badge' : 'badge';
+        countBadge.textContent = `${p.count} 次`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.textContent = '清除';
+        delBtn.addEventListener('click', () => {
+          const d = loadData();
+          d.profile.errorPatterns.splice(idx, 1);
+          saveData(d);
+          renderMemoryHub();
+        });
+        right.append(countBadge, delBtn);
+        row.append(left, right);
+        errBlock.appendChild(row);
+      });
+    }
+
+    panel.append(factsBlock, errBlock);
+  }
+
+  function renderHistoryTab(data) {
+    for (const url of state.historyObjectUrls) {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }
+    state.historyObjectUrls = [];
+
+    const listEl = el('history-list');
+    if (!data.sessions.length) {
+      const empty = document.createElement('p');
+      empty.className = 'sub';
+      empty.textContent = '还没有已结束并点评的轮次。练完一轮点击「结束本轮并点评」，逐字稿、点评和原音就会留在这里（刷新不丢失）。';
+      listEl.replaceChildren(empty);
+      return;
+    }
+
+    const cards = data.sessions.map(session => {
+      const details = document.createElement('details');
+      details.className = 'history-card';
+
+      const summary = document.createElement('summary');
+      summary.className = 'panel-summary';
+      const left = document.createElement('span');
+      left.textContent = `${formatDateTime(session.createdAt)} · ${session.part.toUpperCase()} · ${session.topicTitle}`;
+      const right = document.createElement('span');
+      right.className = 'badge';
+      const candTurns = (session.turns || []).filter(t => t.role === 'candidate');
+      right.textContent = `${candTurns.length} 答`;
+      summary.append(left, right);
+      details.appendChild(summary);
+
+      const container = document.createElement('div');
+      container.className = 'history-turns';
+
+      if (session.review?.focus_point_title) {
+        const revBox = document.createElement('div');
+        revBox.className = 'history-turn';
+        revBox.textContent = `本次改法（${session.review.focus_point_title}）：${session.review.improved_sentence || ''}`;
+        container.appendChild(revBox);
+      }
+
+      let loadedAudio = false;
+      for (const turn of session.turns || []) {
+        const item = document.createElement('div');
+        item.className = 'history-turn';
+        if (turn.role === 'examiner') {
+          item.textContent = `考官：${turn.text}`;
+        } else {
+          const txt = document.createElement('div');
+          txt.textContent = `回答（${(turn.durationSec || 0).toFixed(1)}s）：${turn.transcript || ''}`;
+          item.appendChild(txt);
+          if (turn.audioKey) {
+            const audioSlot = document.createElement('div');
+            audioSlot.dataset.audioKey = turn.audioKey;
+            item.appendChild(audioSlot);
+          }
+        }
+        container.appendChild(item);
+      }
+
+      details.addEventListener('toggle', async () => {
+        if (!details.open || loadedAudio) return;
+        loadedAudio = true;
+        const slots = details.querySelectorAll('[data-audio-key]');
+        for (const slot of slots) {
+          const blob = await loadAudioBlob(slot.dataset.audioKey);
+          if (blob) {
+            const url = URL.createObjectURL(blob);
+            state.historyObjectUrls.push(url);
+            const audio = document.createElement('audio');
+            audio.controls = true;
+            audio.preload = 'metadata';
+            audio.src = url;
+            slot.replaceChildren(audio);
+          } else {
+            const expired = document.createElement('p');
+            expired.className = 'sub';
+            expired.textContent = '（原音已超过本地 7 天/30 条缓存上限清理，逐字稿已保留）';
+            slot.replaceChildren(expired);
+          }
+        }
+      });
+
+      details.appendChild(container);
+      return details;
+    });
+
+    listEl.replaceChildren(...cards);
+  }
+
+  function exportWeeklyMarkdown() {
+    const data = loadData();
+    const s = data.stats;
+    const avgSec = s.answers ? (s.durationSec / s.answers).toFixed(1) + 's' : '—';
+    const avgHelp = s.helpCalls ? (s.helpLevelSum / s.helpCalls).toFixed(1) : '—';
+    const today = new Date().toISOString().slice(0, 10);
+
+    const lines = [
+      `# 雅思口语训练记录导出（${today}）`,
+      '',
+      '## 一、客观统计指标',
+      `- 累计完成轮次：${s.rounds}`,
+      `- 累计回答次数：${s.answers}`,
+      `- 平均每答时长：${avgSec}`,
+      `- 累计中文求助：${s.helpCalls} 次（平均求助级别：${avgHelp}）`,
+      `- 累计听不清标记：${s.unclearCount} 处`,
+      '',
+      '## 二、学习者画像',
+      '### 个人背景事实',
+      ...(data.profile.facts.length ? data.profile.facts.map(f => `- ${f}`) : ['- （暂无）']),
+      '',
+      '### 高频错因累计',
+      ...(data.profile.errorPatterns.length
+        ? data.profile.errorPatterns.map(p => `- **${p.label}**（累计 ${p.count} 次）｜例句：\`${p.example || ''}\``)
+        : ['- （暂无）']),
+      '',
+      '## 三、中文求助表达队列',
+      ...(data.phrases.length
+        ? data.phrases.map(p => `- [${p.status === 'independent' ? 'x' : ' '}] ${p.zh} → \`${p.easySentence || p.keywords}\`${p.nativeUpgrade ? `（升级：\`${p.nativeUpgrade}\`）` : ''}（${p.topicTitle || ''}）`)
+        : ['- （暂无）']),
+      '',
+      '## 四、最近练习轮次（含逐字稿与单点点评）'
+    ];
+
+    for (const ses of data.sessions) {
+      lines.push('', `### ${formatDateTime(ses.createdAt)} · ${ses.part.toUpperCase()} · ${ses.topicTitle}`);
+      for (const t of ses.turns || []) {
+        if (t.role === 'examiner') lines.push(`- **考官**：${t.text}`);
+        else lines.push(`- **考生（${(t.durationSec || 0).toFixed(1)}s）**：${t.transcript}`);
+      }
+      if (ses.review) {
+        lines.push(`- **是否正面回答**：${ses.review.answered_directly?.ok === false ? '有偏题' : '是'}（${ses.review.answered_directly?.note || ''}）`);
+        lines.push(`- **单点改法（${ses.review.focus_point_title || ''}）**：\`${ses.review.original_excerpt || ''}\` → \`${ses.review.improved_sentence || ''}\``);
+      }
+    }
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ielts-speaking-${today}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // Event bindings
@@ -1057,9 +1563,9 @@
       createdAt: Date.now()
     });
     saveData(data);
-    renderQueueAndMetrics();
+    renderMemoryHub();
     el('save-phrase-btn').disabled = true;
-    el('save-phrase-btn').textContent = '已存入待复测清单';
+    el('save-phrase-btn').textContent = '已存入待复测表达';
   });
 
   el('finish-round-btn').addEventListener('click', finishRoundAndReview);
@@ -1080,10 +1586,16 @@
     el('start-btn').click();
   });
 
-  el('clear-stats-btn').addEventListener('click', () => {
-    if (!confirm('确定要清空本机浏览器保存的待复测表达和统计指标吗？')) return;
+  el('tab-phrases-btn').addEventListener('click', () => switchTab('phrases'));
+  el('tab-profile-btn').addEventListener('click', () => switchTab('profile'));
+  el('tab-history-btn').addEventListener('click', () => switchTab('history'));
+  el('export-md-btn').addEventListener('click', exportWeeklyMarkdown);
+
+  el('clear-stats-btn').addEventListener('click', async () => {
+    if (!confirm('确定要清空本机浏览器保存的表达、学习画像、练习记录和录音缓存吗？')) return;
     localStorage.removeItem(DATA_STORAGE);
-    renderQueueAndMetrics();
+    await clearAllAudioBlobs();
+    renderMemoryHub();
   });
 
   if ('speechSynthesis' in window && typeof window.speechSynthesis.addEventListener === 'function') {
@@ -1092,5 +1604,5 @@
 
   refreshKeyUi();
   populateTopics();
-  renderQueueAndMetrics();
+  renderMemoryHub();
 })();
