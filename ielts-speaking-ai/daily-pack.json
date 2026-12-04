@@ -15,7 +15,7 @@
     "id": "chunk-20261205-shared-bike",
     "chunk": "ride a shared bike from ... to ...",
     "exampleEn": "I can ride a shared bike home from the subway station.",
-    "tipZh": "用 ride 而不是 drive；shared bikes 的 /baɪks/ 别读成 backs。",
+    "tipZh": "骑单车用 ride 而不是 drive；shared bikes 的 /baɪks/ 别读成 backs。",
     "scenarios": [
       "场景 1：下地铁后你怎么回宿舍？",
       "场景 2：宿舍离实验室有点远，你平时怎么过去？"
@@ -31,12 +31,12 @@
       "id": "w-20261205-repair",
       "type": "repair",
       "errorTag": "GRA · 情态动词后必须跟动词原形",
-      "brokenEn": "Last Monday I cannot walked to the station because the traffic was terrible.",
+      "brokenEn": "The subway can take you to somewhere you cannot walked before.",
       "highlight": "cannot walked",
       "timeLimitSec": 8,
-      "safeEn": "Last Monday I couldn't walk to the station because the traffic was terrible.",
-      "upgradeEn": "Last Monday the traffic was so bad that I ended up walking all the way to the station.",
-      "note": "can / can't / could / couldn't 后面永远跟动词原形：couldn't walk，不能加 -ed。"
+      "safeEn": "The subway can take you to places you couldn't walk to before.",
+      "upgradeEn": "The subway gives you easy access to areas you couldn't reach on foot before.",
+      "note": "can / can't / could / couldn't 后面永远跟动词原形（walk / reach），绝不加 -ed。"
     },
     {
       "id": "w-20261205-rapid",
@@ -46,19 +46,19 @@
       "mustUseChunk": "public transport is",
       "timeLimitSec": 15,
       "safeEn": "Because public transport is much cheaper than driving, and you don't have to look for parking.",
-      "upgradeEn": "Because public transport is far more affordable than running a car, and you avoid the parking nightmare entirely.",
-      "note": "泛指整个交通系统时说 public transport，不加 the；特指某一条线路才说 the bus / the line 7。"
+      "upgradeEn": "Because public transport is far more affordable than running a car, and it saves you the hassle of finding parking.",
+      "note": "泛指整个交通系统时说 public transport，不加 the；特指某一条线路才说 the bus 或 line 7。"
     },
     {
       "id": "w-20261205-para",
       "type": "paraphrase",
       "errorTag": "LR · 刷手机＝scroll on my phone",
       "conceptZh": "地铁上人太多，我只能一直刷手机打发时间",
-      "tabooWords": ["play phone", "scrolling the phone"],
+      "tabooWords": ["play phone", "square lane"],
       "timeLimitSec": 10,
-      "safeEn": "The subway was so crowded that I just kept scrolling on my phone to kill time.",
-      "upgradeEn": "The carriage was packed, so I ended up scrolling through my feed to kill the time.",
-      "note": "刷手机用 scroll on my phone / scroll through my feed；play phone 是中式直译。"
+      "safeEn": "The subway was so crowded that I just kept scrolling on my phone to pass the time.",
+      "upgradeEn": "The carriage was packed, so I ended up scrolling through my phone to kill time.",
+      "note": "刷手机用 scroll on my phone / scroll through my phone；注意 scrolling 的 /skrəʊlɪŋ/ 发音，别读成 square lane。"
     }
   ],
   "tasks": {
@@ -100,7 +100,7 @@
     {
       "part": "part1",
       "prompt": "Do you think you spend too much time on your phone?",
-      "hint": "15–25 秒：先给判断，再补一个具体场景（通勤刷手机 / 睡前刷视频），注意 scrub 三单 s。"
+      "hint": "15–25 秒：先给判断，再补 1 个具体场景（通勤刷手机 / 睡前刷视频），用 scroll on my phone，注意三单 s。"
     },
     {
       "part": "part3",
