@@ -89,6 +89,12 @@
     deckItems: [], // 闭卷复习队列：[{ kind:'chunk', card } | { kind:'warmup', item }]
     deckResults: [],
     wuReveal: { keyword: false, full: false },
+    wuUsedHint: false, // 本轮是否点过「卡住了，给个提示」
+    homeStep: 1, // 首页手风琴当前展开的步骤：1 复习 / 2 小词块 / 3 主练
+    studioStep: 1, // 精修台当前分段：1 选目标 / 2 二录 / 3 收尾
+    abOnlyTargets: true, // 二录区默认只看锁定了目标的题
+    abShowEn: false, // 焦点条英文改写默认遮住
+    tomorrowDraft: null, // 明日卡预览草稿
     chunkDrill: { packId: '', active: false, done: [], takes: {} }
   };
 
@@ -375,7 +381,7 @@
   }
 
   function reviewResultZh(result) {
-    return result === 'independent' ? '独立说出' : result === 'stuck' ? '还卡' : '看词后说出';
+    return result === 'independent' ? '独立说出' : result === 'stuck' ? '还卡' : '提示后说出';
   }
 
 
@@ -1025,6 +1031,47 @@
     renderWarmupEntry();
     renderDailyChunk();
     renderChunkQueueMini();
+    renderHomeSteps();
+  }
+
+  // ---- 首页 3 步手风琴：一屏只做一件事 ----
+  const HOME_STEP_BODY = { 1: 'step1-body', 2: 'step2-body', 3: 'step3-body' };
+  const HOME_STEP_CARD = { 1: 'warmup-entry-card', 2: 'chunk-card', 3: 'main-practice-card' };
+
+  function renderHomeSteps() {
+    let cur = Math.min(3, Math.max(1, Number(state.homeStep) || 1));
+    // 当日没有小词块时，第 2 步直接让位给主练
+    if (cur === 2 && !getDailyChunk()) {
+      cur = 3;
+      state.homeStep = 3;
+    }
+    for (const n of [1, 2, 3]) {
+      const body = el(HOME_STEP_BODY[n]);
+      const card = el(HOME_STEP_CARD[n]);
+      const open = n === cur;
+      if (body) body.hidden = !open;
+      if (card) {
+        card.classList.toggle('is-collapsed', !open);
+        const toggle = card.querySelector('.step-toggle');
+        if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    }
+    const step3Summary = el('step3-summary');
+    if (step3Summary) step3Summary.textContent = '';
+    // 折叠时英文词块必须收起，避免做第 1 步前先扫到答案
+    renderDailyChunk();
+    // 第 2 步的阶段徽章只在展开时显示，折叠行靠摘要说话，避免同一句话出现两遍
+    const stageBadge = el('chunk-stage-badge');
+    if (stageBadge) stageBadge.hidden = cur !== 2;
+  }
+
+  function openHomeStep(n, { scroll = false } = {}) {
+    state.homeStep = Math.min(3, Math.max(1, Number(n) || 1));
+    renderHomeSteps();
+    if (scroll) {
+      const card = el(HOME_STEP_CARD[state.homeStep]);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
   // 6 周计划：紧凑单行卡，只报「第几周第几天 + 本周唯一验收标准」
@@ -1141,7 +1188,7 @@
         state.wuRemain = 0;
         render();
         stopWarmupTimer();
-        el('wu-timer-text').textContent = '时间到！翻面核对';
+        el('wu-timer-text').textContent = '时间到，点「说完了，核对」';
         return;
       }
       render();
@@ -1170,10 +1217,10 @@
     stopSpeaking();
     const items = state.deckItems || [];
     state.wuReveal = { keyword: false, full: false };
+    state.wuUsedHint = false;
 
     if (state.wuIndex >= items.length) {
       el('wu-front-stage').hidden = true;
-      el('wu-back-stage').hidden = true;
       el('wu-done-stage').hidden = false;
       el('wu-progress-fill').style.width = '100%';
       el('wu-step-text').textContent = `${items.length} / ${items.length}`;
@@ -1184,7 +1231,7 @@
       for (const r of state.deckResults) counts[r.result] = (counts[r.result] || 0) + 1;
       const summary = el('wu-done-summary');
       if (summary) {
-        summary.textContent = `独立说出 ${counts.independent} 张 · 看词后说出 ${counts.hinted} 张 · 还卡 ${counts.stuck} 张。已按表现自动排到明天 / 第 4 天 / 第 8 天。`;
+        summary.textContent = `独立说出 ${counts.independent} 张 · 提示后说出 ${counts.hinted} 张 · 还卡 ${counts.stuck} 张。已按表现自动排到明天 / 第 4 天 / 第 8 天。`;
       }
       const toChunk = el('wu-to-chunk-btn');
       if (toChunk) toChunk.hidden = !getDailyChunk();
@@ -1194,14 +1241,22 @@
 
     const entry = items[state.wuIndex];
     el('wu-front-stage').hidden = false;
-    el('wu-back-stage').hidden = true;
     el('wu-done-stage').hidden = true;
     el('wu-audio').hidden = true;
     el('wu-audio').removeAttribute('src');
+    // 每张卡都从「作答态」开始：只有核对与提示两个入口，不提前露判定按钮
     el('wu-hint-word').textContent = '';
     el('wu-hint-word').hidden = true;
+    el('wu-answer-inline').hidden = true;
+    el('wu-actions').hidden = false;
+    el('wu-judge-row').hidden = true;
+    el('wu-judge-note').textContent = '';
+    el('wu-hint-btn').textContent = '卡住了，给个提示';
+    el('wu-hint-btn').disabled = false;
     el('wu-pass-btn').disabled = false;
+    el('wu-pass-btn').hidden = false;
     el('wu-hinted-btn').disabled = false;
+    el('wu-hinted-btn').className = '';
 
     const pct = Math.round(((state.wuIndex + 1) / Math.max(1, items.length)) * 100);
     el('wu-progress-fill').style.width = `${pct}%`;
@@ -1223,7 +1278,6 @@
   function renderChunkDeckFront(card) {
     const stage = Math.min(4, Math.max(2, Number(card.stage) || 2));
     el('wu-meter').hidden = true;
-    el('wu-hint-btn').hidden = false;
     el('wu-type-badge').textContent = '小词块复盘';
     el('wu-type-badge').className = 'badge accent';
     el('wu-error-tag').textContent = card.simpler ? '降级复习 · 更简单情景' : `第 ${stage} 阶 · ${CHUNK_STAGE_SHORT[stage]}`;
@@ -1254,7 +1308,6 @@
 
   function renderWarmupDeckFront(item) {
     el('wu-meter').hidden = false;
-    el('wu-hint-btn').hidden = true;
     el('wu-error-tag').className = 'badge warn-badge';
     el('wu-error-tag').textContent = item.errorTag || '旧错唤醒';
 
@@ -1355,53 +1408,97 @@
     }
   }
 
-  // 揭 1 个关键词：只露第一个实义词，露了就算「看词后说出」
-  function revealChunkKeyword() {
-    const entry = state.deckItems[state.wuIndex];
-    if (!entry || entry.kind !== 'chunk') return;
-    const words = String(entry.card.chunk || '').split(/\s+/).filter(Boolean);
-    const idx = words.findIndex(w => !/^(a|an|the|to|from|and|of|in|on|with)$/i.test(w));
-    const hint = words.slice(Math.max(0, idx), Math.max(1, idx) + 2).join(' ');
-    const box = el('wu-hint-word');
-    if (box) {
-      box.textContent = `关键词：${hint} …`;
-      box.hidden = false;
+  // 单卡答案：小词块卡与热身卡走同一套口径（安全句 + 可选升级句 + 一句中文提示）
+  function deckAnswerFor(entry) {
+    if (entry.kind === 'chunk') {
+      const c = entry.card;
+      return {
+        safe: `安全句：${c.exampleEn || `用 ${c.chunk} 说一句完整回答`}`,
+        upgrade: `词块原文：${c.chunk}`,
+        upgradeLabel: '词块原文（按需展开）',
+        note: c.tipZh || '',
+        speakText: c.exampleEn || c.chunk
+      };
     }
-    state.wuReveal.keyword = true;
-    // 已看提示，本轮不能再算「独立说出」
-    el('wu-pass-btn').disabled = true;
-    showToast('已揭关键词 → 本轮按「看词后说出」记录');
+    const it = entry.item || {};
+    return {
+      safe: `6.0 安全句：${it.safeEn || ''}`,
+      upgrade: `6.5+ 升级句：${it.upgradeEn || ''}`,
+      upgradeLabel: '6.5+ 升级句（按需展开）',
+      note: it.note || '',
+      speakText: it.safeEn || it.upgradeEn || ''
+    };
   }
 
-  function flipWarmupCard() {
+  // 1 个提示：只给关键词 / 开头，绝不给整句
+  function hintTextFor(entry) {
+    if (entry.kind === 'chunk') {
+      const words = String(entry.card.chunk || '').split(/\s+/).filter(Boolean);
+      const idx = words.findIndex(w => !/^(a|an|the|to|from|and|of|in|on|with)$/i.test(w));
+      const hint = words.slice(Math.max(0, idx), Math.max(1, idx) + 2).join(' ');
+      return `提示词：${hint} …`;
+    }
+    const it = entry.item || {};
+    if (it.type === 'rapid_qa' || it.type === 'paraphrase') {
+      const head = String(it.safeEn || '').split(/\s+/).slice(0, 3).join(' ');
+      return `开头提示：${head} …`;
+    }
+    // 只给规则，不把改好的动词直接端出来
+    const rule = String(it.note || '').split(/[：:]/)[0].trim();
+    return `提示：${rule || it.errorTag || '先找谓语动词，再看时态'}`;
+  }
+
+  // 第一次点「卡住了，给个提示」：原位给 1 个关键词，本轮不算独立说出
+  function revealWarmupHint() {
+    const entry = state.deckItems[state.wuIndex];
+    if (!entry) return;
+    if (!state.wuUsedHint) {
+      state.wuUsedHint = true;
+      state.wuReveal.keyword = true;
+      const box = el('wu-hint-word');
+      if (box) {
+        box.textContent = hintTextFor(entry);
+        box.hidden = false;
+      }
+      el('wu-hint-btn').textContent = '还不够，看完整参考';
+      el('wu-pass-btn').disabled = true;
+      el('wu-judge-note').textContent = '已看提示：本轮只能记「提示后说出」或「还卡」。';
+      showToast('已给提示 → 本轮按「提示后说出」记录');
+      return;
+    }
+    revealWarmupAnswer();
+  }
+
+  // 点「说完了，核对」：答案在题干正下方原位展开，底部按钮原地切换为判定
+  function revealWarmupAnswer() {
     stopWarmupTimer();
     if (state.recorder && state.recordingTarget?.type === 'warmup') stopRecorder(false);
     const entry = state.deckItems[state.wuIndex];
     if (!entry) return;
     state.wuReveal.full = true;
+    const ans = deckAnswerFor(entry);
 
-    if (entry.kind === 'chunk') {
-      const { card } = entry;
-      el('wu-safe-en').textContent = `小词块：${card.chunk}`;
-      el('wu-upgrade-en').textContent = card.exampleEn ? `示范：${card.exampleEn}` : '';
-      el('wu-upgrade-en').hidden = !card.exampleEn;
-      el('wu-note').textContent = card.tipZh || '';
-      el('wu-speak-safe-btn').textContent = '读示范句';
-      el('wu-speak-up-btn').hidden = true;
-      el('wu-pass-btn').disabled = true;
-    } else {
-      const { item } = entry;
-      el('wu-safe-en').textContent = `6.0 安全句：${item.safeEn || ''}`;
-      el('wu-upgrade-en').textContent = `6.5+ 升级句：${item.upgradeEn || ''}`;
-      el('wu-upgrade-en').hidden = false;
-      el('wu-note').textContent = item.note || '';
-      el('wu-speak-safe-btn').textContent = '朗读安全句';
-      el('wu-speak-up-btn').hidden = false;
-    }
-    el('wu-back-stage').hidden = false;
+    el('wu-safe-en').textContent = ans.safe;
+    el('wu-upgrade-en').textContent = ans.upgrade;
+    el('wu-upgrade-en').hidden = !ans.upgrade;
+    el('wu-upgrade-details').hidden = !ans.upgrade;
+    el('wu-upgrade-summary').textContent = ans.upgradeLabel;
+    el('wu-note').textContent = ans.note;
+    el('wu-note').hidden = !ans.note;
+    el('wu-answer-inline').hidden = false;
+
+    el('wu-actions').hidden = true;
+    el('wu-judge-row').hidden = false;
+    // 点过提示就不再给「独立说出」，把「提示后说出」升为唯一主按钮
+    el('wu-pass-btn').disabled = state.wuUsedHint;
+    el('wu-pass-btn').hidden = state.wuUsedHint;
+    el('wu-hinted-btn').className = state.wuUsedHint ? 'primary big-start-btn' : '';
+    el('wu-judge-note').textContent = state.wuUsedHint
+      ? '点过提示：只能记「提示后说出」或「还卡」，下次明天再练。'
+      : '自己说完才核对 → 可以记「独立说出」，系统按 1 / 2 / 4 / 8 天推进。';
   }
 
-  // 热身卡沿用「连续 2 次独立说出才毕业」，看词后说出不清零也不加分
+  // 热身卡沿用「连续 2 次独立说出才毕业」，提示后说出不清零也不加分
   function applyWarmupResult(item, result) {
     if (!item) return;
     const d = loadData();
@@ -1499,15 +1596,18 @@
 
     const masked = Boolean(state.chunkDrill.masked);
     const started = Boolean(state.chunkDrill.started);
-    el('chunk-hero').hidden = masked;
+    const stepOpen = Number(state.homeStep) === 2;
+    // 未展开第 2 步、也没开始时，英文词块与例句一律不露
+    const heroHidden = masked || (!stepOpen && !started);
+    el('chunk-hero').hidden = heroHidden;
     el('chunk-drill').hidden = !started;
-    el('chunk-speak-btn').hidden = masked;
+    el('chunk-speak-btn').hidden = heroHidden;
     el('chunk-mask-btn').textContent = started
-      ? (masked ? '看一眼英文对照' : '重新遮住英文')
+      ? (masked ? '偷看英文' : '重新遮住英文')
       : '遮住英文，开始造 2 句';
-    // 遮住后主按钮应让位给「我开口说了」，展开英文只是逃生口
+    // 遮住后主按钮让位给「我开口说了」，展开英文只是逃生口
     el('chunk-mask-btn').classList.toggle('primary', !started);
-    el('chunk-stage-badge').textContent = masked ? '闭卷造句' : '先造 2 句';
+    el('chunk-stage-badge').textContent = masked ? '闭卷造句' : (started ? '已展开英文' : '先遮后说');
 
     const queuedCard = (loadData().chunks || []).find(c => !c.graduated && c.chunk.toLowerCase() === dc.chunk.toLowerCase());
     if (queuedCard && !started) {
@@ -1515,6 +1615,26 @@
     }
 
     renderChunkScenarios();
+    renderDailyChunkSummary();
+  }
+
+  // 折叠状态下的第 2 步摘要：只给中文进度，绝不露英文词块
+  function renderDailyChunkSummary() {
+    const box = el('step2-summary');
+    if (!box) return;
+    const dc = getDailyChunk();
+    if (!dc) {
+      box.textContent = '';
+      return;
+    }
+    const inQueue = (loadData().chunks || []).some(c => !c.graduated && c.chunk.toLowerCase() === dc.chunk.toLowerCase());
+    const total = dc.scenarios.length;
+    const doneCount = dc.scenarios.filter((_, i) => state.chunkDrill.done?.[i]).length;
+    box.textContent = inQueue
+      ? '已入库'
+      : state.chunkDrill.started
+        ? `${doneCount} / ${total} 句`
+        : '未开始';
   }
 
   function renderChunkScenarios() {
@@ -1589,21 +1709,22 @@
     const inQueue = (loadData().chunks || []).some(c => !c.graduated && c.chunk.toLowerCase() === dc.chunk.toLowerCase());
     const allDone = total > 0 && doneCount === total;
 
-    btn.disabled = !allDone || inQueue;
+    btn.disabled = !allDone && !inQueue;
     btn.textContent = inQueue
-      ? '已在复习队列'
+      ? '去主练 ›'
       : allDone
-        ? '加入 1/2/4/8 天复习队列'
-        : `先说满 ${total} 句再入库（${doneCount}/${total}）`;
+        ? '说完，加入复习并去主练'
+        : `先说满 ${total} 句（${doneCount}/${total}）`;
 
     const status = el('chunk-drill-status');
     if (status) {
       status.textContent = inQueue
         ? `已入库：明天 ${addDaysKey(1)} 第 2 阶先做情景回忆。`
         : allDone
-          ? '两句都开口了，可以入库：明天第 2 阶先做情景回忆。'
+          ? `两句都开口了：点上面按钮入库，明天第 2 阶先做情景回忆。`
           : '';
     }
+    renderDailyChunkSummary();
   }
 
   function renderChunkQueueMini() {
@@ -1825,6 +1946,9 @@
     state.abTakes = {};
     state.transferTakes = {};
     state.abOverallSummary = '';
+    state.studioStep = 1;
+    state.abOnlyTargets = true;
+    state.abShowEn = false;
     el('ab-overall-summary').hidden = true;
     el('ab-overall-summary').textContent = '';
     // 开新课即视为放弃上一轮未完成的首录草稿
@@ -1844,8 +1968,9 @@
   }
 
   // ---- 首录草稿：每录完 1 题就落盘，中途退回首页也能接着录 ----
+  // 保存「完整题组」（含还没录的题），否则只录 Q1 退出再恢复时 Q2–Q4 会丢
   function serializeExamQueue() {
-    return (state.queue || []).filter(q => q.blob || q.audioKey).map(q => ({
+    return (state.queue || []).map(q => ({
       qIndex: q.qIndex,
       part: q.part,
       topic: q.topic,
@@ -1856,6 +1981,7 @@
       warnSec: q.warnSec || 30,
       isFollowUp: Boolean(q.isFollowUp),
       isDynamicFollowUp: Boolean(q.isDynamicFollowUp),
+      parentSeedIdx: q.parentSeedIdx,
       enableDynamicFollowUp: q.enableDynamicFollowUp !== false,
       durationSec: q.durationSec || 0,
       audioKey: q.audioKey || '',
@@ -1884,16 +2010,19 @@
   function saveExamDraft() {
     try {
       const queue = serializeExamQueue();
-      if (!queue.length) {
+      const recorded = queue.filter(q => q.audioKey).length;
+      // 一题都没录就没有「续课」可言，不留草稿
+      if (!queue.length || !recorded) {
         localStorage.removeItem(EXAM_DRAFT_STORAGE);
         renderDraftCard();
         return;
       }
+      const nextIdx = queue.findIndex(q => !q.audioKey);
       localStorage.setItem(EXAM_DRAFT_STORAGE, JSON.stringify({
-        version: 1,
+        version: 2,
         examMode: state.examMode,
         examTitle: state.examTitle,
-        currentIdx: state.currentIdx,
+        currentIdx: nextIdx === -1 ? queue.length - 1 : nextIdx,
         updatedAt: Date.now(),
         queue
       }));
@@ -1909,10 +2038,16 @@
       card.hidden = true;
       return;
     }
-    const recorded = snap.queue.length;
+    const total = snap.queue.length;
+    const recorded = snap.queue.filter(q => q.audioKey).length;
+    const nextIdx = snap.queue.findIndex(q => !q.audioKey);
+    const resumeNo = nextIdx === -1 ? total : nextIdx + 1;
     el('draft-title').textContent = snap.examTitle || '未完成的脱稿首录';
-    el('draft-progress').textContent = `已录 ${recorded} 题`;
-    el('draft-meta').textContent = `上次停在 Q${Math.min((Number(snap.currentIdx) || 0) + 1, recorded)} · ${formatDateTime(snap.updatedAt || Date.now())} · 录音只存在本机`;
+    el('draft-progress').textContent = `已录 ${recorded} / ${total} 题`;
+    el('draft-meta').textContent = nextIdx === -1
+      ? `${formatDateTime(snap.updatedAt || Date.now())} · ${total} 题都录完了，继续去自听提交`
+      : `继续第 ${resumeNo} / ${total} 题 · ${formatDateTime(snap.updatedAt || Date.now())} · 录音只存在本机`;
+    el('draft-resume-btn').textContent = nextIdx === -1 ? '继续 → 自听提交' : `继续录制第 ${resumeNo} 题`;
     el('draft-recap-btn').textContent = `用已录的 ${recorded} 题开始复盘`;
     card.hidden = false;
   }
@@ -1947,12 +2082,15 @@
       queue.push(item);
     }
     state.queue = queue;
-    state.currentIdx = Math.min(Math.max(0, Number(snap.currentIdx) || 0), queue.length - 1);
+    // 续课：直接定位到第一道还没录的题，而不是上次停下的索引
+    const firstUnrecorded = queue.findIndex(q => !q.blob);
+    const fallback = Math.min(Math.max(0, Number(snap.currentIdx) || 0), queue.length - 1);
+    state.currentIdx = firstUnrecorded === -1 ? fallback : firstUnrecorded;
     el('exam-live-stage').hidden = false;
     el('exam-review-stage').hidden = true;
     showView('exam');
     renderCurrentQuestion();
-    if (mode === 'recap') showSelfListenStage();
+    if (mode === 'recap' || firstUnrecorded === -1) showSelfListenStage();
   }
 
   // View 2: Exam Stage Rendering & Timers
@@ -2070,28 +2208,49 @@
     renderPaceMeter(item.durationSec || 0, item);
     el('vol-bar').style.width = '0%';
 
+    renderExamControls();
     const isFullMock = state.examMode === 'full_mock';
     const hasAudio = Boolean(item.blob);
-    const recordedCount = state.queue.filter(q => q.blob).length;
-    el('open-sos-btn').hidden = isFullMock;
-    // 主按钮录完后本身就会变成「重新录制本题」，这里不再重复一个「重录本题」入口
-    el('exam-rerecord-btn').hidden = true;
-    el('exam-next-btn').disabled = !hasAudio;
-    el('exam-next-btn').textContent = state.currentIdx === state.queue.length - 1 ? '完成全部录音 → 自听' : '下一题';
-    el('exam-rec-btn').disabled = isFullMock && hasAudio;
-    const recapBtn = el('exam-recap-btn');
-    if (recapBtn) {
-      recapBtn.hidden = recordedCount === 0;
-      recapBtn.textContent = `用已录的 ${recordedCount} 题开始复盘`;
-    }
-    el('exam-rec-btn').textContent = hasAudio
-      ? (isFullMock ? '本题已录完（模考不可重录）' : '重新录制本题')
-      : '开始录音作答';
     el('exam-status').textContent = hasAudio
-      ? (isFullMock ? `本题已录好（${item.durationSec.toFixed(1)} 秒），请直接点「下一题」。` : `本题已录好（${item.durationSec.toFixed(1)} 秒），可点「下一题」或重录。`)
+      ? (isFullMock
+        ? `本题已录好（${(item.durationSec || 0).toFixed(1)} 秒），点「下一题」继续。`
+        : `本题已录好（${(item.durationSec || 0).toFixed(1)} 秒），可点「下一题」，或先「重录本题」。`)
       : (isFullMock ? '全真模考模式（禁用重录与中文救急），听完请一次录完。' : '听完英文提问后，点「开始录音作答」（0 Token 本地录制）。');
 
     speakEnglish(item.question);
+  }
+
+  // 考场台底部主按钮：录前 → 录制中 → 录后（下一题），同一位置只留一个主按钮
+  function renderExamControls() {
+    const item = state.queue[state.currentIdx];
+    if (!item) return;
+    const isFullMock = state.examMode === 'full_mock';
+    const recording = Boolean(state.recorder && state.recordingTarget?.type === 'exam' && Number(state.recordingTarget.idx) === state.currentIdx);
+    const hasAudio = Boolean(item.blob);
+    const recordedCount = state.queue.filter(q => q.blob).length;
+    const isLast = state.currentIdx === state.queue.length - 1;
+
+    const recBtn = el('exam-rec-btn');
+    const nextBtn = el('exam-next-btn');
+    const reBtn = el('exam-rerecord-btn');
+    const recapBtn = el('exam-recap-btn');
+
+    recBtn.hidden = hasAudio && !recording;
+    recBtn.disabled = state.busy || (isFullMock && hasAudio);
+    if (!recording) recBtn.textContent = '开始录音作答';
+
+    nextBtn.hidden = !hasAudio || recording;
+    nextBtn.disabled = !hasAudio || state.busy;
+    nextBtn.textContent = isLast ? '完成全部录音 → 自听' : '下一题';
+
+    reBtn.hidden = !hasAudio || recording || isFullMock;
+    reBtn.disabled = Boolean(state.recorder) || state.busy;
+
+    recapBtn.hidden = false;
+    recapBtn.disabled = recordedCount === 0 || state.busy;
+    recapBtn.textContent = `现在复盘（已录 ${recordedCount} 题）`;
+
+    el('open-sos-btn').hidden = isFullMock;
   }
 
   function showSelfListenStage() {
@@ -2253,7 +2412,10 @@
         releaseMic();
         resetAllRecordingUIs();
 
-        if (!blob.size || !finishedTarget || finishedTarget.cancelled) return;
+        if (!blob.size || !finishedTarget || finishedTarget.cancelled) {
+          if (finishedTarget?.type === 'exam') renderExamControls();
+          return;
+        }
         if (finishedTarget.type === 'sos') {
           await requestSosHelp({ blob, mimeType: actualType });
           return;
@@ -2335,9 +2497,9 @@
     const item = state.queue[idx];
     if (!item || !item.blob) return;
     state.busy = true;
-    el('exam-next-btn').disabled = true;
-    el('exam-rec-btn').disabled = true;
+    renderExamControls();
     el('exam-status').textContent = 'Part 3 考官正在根据你的观点生成临场追问…';
+    let fuCreated = false;
     try {
       const base64 = await blobToBase64(item.blob);
       const res = await callGemini({
@@ -2374,7 +2536,7 @@
           state.queue.forEach((q, i) => { q.qIndex = i + 1; });
         }
         el('exam-step-badge').textContent = `第 ${state.currentIdx + 1} / ${state.queue.length} 题`;
-        el('exam-next-btn').textContent = '下一题（临场追问）';
+        fuCreated = true;
         el('exam-status').textContent = '已生成 Part 3 临场追问！点「下一题（临场追问）」直接作答。';
       } else {
         el('exam-status').textContent = '本题已录好，可点「下一题」。';
@@ -2383,18 +2545,20 @@
       el('exam-status').textContent = `临场追问生成跳过（${err.message}），可直接点「下一题」。`;
     } finally {
       state.busy = false;
-      el('exam-next-btn').disabled = !item.blob;
-      el('exam-rec-btn').disabled = false;
+      renderExamControls();
+      if (fuCreated) el('exam-next-btn').textContent = '下一题（临场追问）';
     }
   }
 
   function applyRecordingUI(target) {
     if (target.type === 'exam') {
+      // 录制中：主按钮原地变成「完成本题录音（计时）」
+      renderExamControls();
       const btn = el('exam-rec-btn');
+      btn.hidden = false;
+      btn.disabled = false;
       btn.textContent = '完成本题录音（00:00）';
       btn.classList.add('recording');
-      el('exam-rerecord-btn').hidden = true;
-      el('exam-next-btn').disabled = true;
       el('exam-status').textContent = '正在录音…停顿思考不会抢话，说完点「完成本题录音」。';
       const item = state.queue[target.idx];
       state.recTimerId = setInterval(() => {
@@ -3052,6 +3216,29 @@
     renderABSection();
     renderTransferSection();
     renderTomorrowCard();
+    showStudioStep(state.studioStep || 1);
+  }
+
+  // 精修三步分段：状态互通，随时可回点
+  function showStudioStep(n) {
+    const step = Math.min(3, Math.max(1, Number(n) || 1));
+    state.studioStep = step;
+    for (const i of [1, 2, 3]) {
+      const panel = el(`studio-step-${i}`);
+      const seg = el(`studio-seg-${i}`);
+      if (panel) panel.hidden = i !== step;
+      if (seg) {
+        seg.classList.toggle('active', i === step);
+        seg.setAttribute('aria-selected', i === step ? 'true' : 'false');
+      }
+    }
+    const abNote = el('studio-to-ab-note');
+    if (abNote) {
+      abNote.textContent = state.abTargets.length
+        ? `已锁定 ${state.abTargets.length} 个二录目标：二录时只盯这几件事。`
+        : '还没锁定目标也能去二录，但建议先勾 1–2 条最扎眼的。';
+    }
+    if (step !== 1) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   // 易听错发音：1 行胶囊条，点一下跟读 3 遍（0 额外 API）
@@ -3119,11 +3306,14 @@
     saveActiveStudio();
     renderFixesSection();
     renderABSection();
+    showStudioStep(state.studioStep || 1);
   }
 
   function pruneAbTargets() {
     const keys = new Set(getSortedFixes().map(x => x.key));
     state.abTargets = (state.abTargets || []).filter(k => keys.has(k)).slice(0, 2);
+    // 目标被清空时「只看目标」自动失效，避免精修清单变成空白
+    if (!state.abTargets.length) state.onlyTargets = false;
   }
 
   function shortZhPoint(text, max = 30) {
@@ -3133,47 +3323,51 @@
     return `${cut.slice(0, Math.max(0, cut.lastIndexOf('，')))}…`;
   }
 
-  // 常驻焦点条：只显示锁定的 1–2 件事，不看逐字稿与其余精修卡
+  // 常驻焦点条：只显示锁定的 1–2 件中文要点，英文改写默认遮住（绝不在二录前糊在眼前）
   function renderAbFocusBar() {
     const bar = el('ab-focus-bar');
     if (!bar) return;
     pruneAbTargets();
     const sorted = getSortedFixes();
-    const items = state.abTargets
-      .map((key, i) => ({ i, found: sorted.find(x => x.key === key) }))
-      .filter(x => x.found);
+    const items = state.abTargets.map(key => sorted.find(x => x.key === key)).filter(Boolean);
 
     if (!items.length) {
       bar.hidden = true;
       el('ab-focus-list').replaceChildren();
-      el('ab-focus-filter-btn').textContent = '只看目标';
       return;
     }
     bar.hidden = false;
-    el('ab-focus-list').replaceChildren(...items.map(({ i, found }) => {
+    el('ab-focus-list').replaceChildren(...items.map(found => {
       const li = document.createElement('li');
       const strong = document.createElement('strong');
       strong.textContent = shortZhPoint(found.fx.problemZh);
       const span = document.createElement('span');
       const eng = String(found.fx.upgradeEn || found.fx.safeEn || '').trim();
-      span.textContent = eng ? `→ ${clampWords(eng, 18)}` : (found.fx.category || '按诊断改对');
+      if (!state.abShowEn) {
+        span.className = 'ab-focus-en-masked';
+        span.textContent = '→ 英文改写已遮住，说顺了再点「偷看英文」';
+      } else {
+        span.className = '';
+        span.textContent = eng ? `→ ${clampWords(eng, 18)}` : (found.fx.category || '按诊断改对');
+      }
       li.append(strong, span);
       return li;
     }));
-    el('ab-focus-filter-btn').textContent = state.onlyTargets ? '看全部精修' : '只看目标';
+    const peek = el('ab-peek-en-btn');
+    if (peek) peek.textContent = state.abShowEn ? '收起英文' : '偷看英文';
   }
 
-  // 收尾：留 1–2 张明日复习卡
+  // 收尾：留 1–2 张明日复习卡（先出「明天你将看到的卡面」预览，再入库）
   function renderTomorrowCard() {
     const box = el('tomorrow-suggestions');
     if (!box) return;
     const candidates = [];
     for (const kg of safeList(state.diagnosis?.keepGood).slice(0, 3)) {
-      if (kg.quote) candidates.push({ text: kg.quote, exampleEn: kg.quote, tipZh: kg.whyGoodZh || '今日好句' });
+      if (kg.quote) candidates.push({ text: kg.quote, exampleEn: kg.quote, tipZh: kg.whyGoodZh || '今日好句', qIndex: kg.qIndex || 0 });
     }
     for (const fx of safeList(state.diagnosis?.fixes)) {
       const phrase = String(fx.upgradeEn || fx.safeEn || '').trim();
-      if (phrase) candidates.push({ text: phrase, exampleEn: phrase, tipZh: fx.problemZh || '升级句' });
+      if (phrase) candidates.push({ text: phrase, exampleEn: phrase, tipZh: fx.problemZh || '升级句', qIndex: fx.qIndex || 0, problemZh: fx.problemZh || '' });
       if (candidates.length >= 5) break;
     }
     const seen = new Set();
@@ -3190,6 +3384,7 @@
       p.style.margin = '0';
       p.textContent = '本轮没有可挑的句子，直接在下面手写一张也行。';
       box.replaceChildren(p);
+      renderTomorrowPreview();
       return;
     }
     box.replaceChildren(...uniq.map(c => {
@@ -3199,23 +3394,99 @@
       const span = document.createElement('span');
       span.textContent = clampWords(c.text, 16);
       const tag = document.createElement('em');
-      tag.textContent = '存入';
+      tag.textContent = '生成卡面';
       btn.append(span, tag);
-      btn.addEventListener('click', () => saveTomorrowCard(c));
+      btn.addEventListener('click', () => startTomorrowDraft(c));
       return btn;
     }));
+    renderTomorrowPreview();
   }
 
-  function saveTomorrowCard({ text, exampleEn = '', tipZh = '' }) {
+  // 卡住时只提醒 1 个关键词（与闭卷复习同一套提取口径）
+  function keywordFromChunk(chunk) {
+    const words = String(chunk || '').split(/\s+/).filter(Boolean);
+    const idx = words.findIndex(w => !/^(a|an|the|to|from|and|of|in|on|with)$/i.test(w));
+    const hint = words.slice(Math.max(0, idx), Math.max(1, idx) + 2).join(' ');
+    return hint || String(chunk || '').slice(0, 28);
+  }
+
+  function startTomorrowDraft({ text, exampleEn = '', tipZh = '', qIndex = 0, problemZh = '' }) {
+    const chunk = String(text || '').trim();
+    if (!chunk) return;
+    const dc = getDailyChunk();
+    const qItem = qIndex ? state.queue.find(q => Number(q.qIndex) === Number(qIndex)) : null;
+    let contextZh = '';
+    if (qItem?.question) {
+      contextZh = `考官问「${qItem.question}」，用这个词块答一句。`;
+    } else if (dc && dc.chunk.toLowerCase() === chunk.toLowerCase() && dc.scenarios[0]) {
+      contextZh = dc.scenarios[0];
+    } else if (problemZh) {
+      contextZh = `${shortZhPoint(problemZh, 26)}：用这个词块改说一句。`;
+    } else {
+      // 兜底也要具体：直接给一句能在明天闭卷时开口的情景，绝不退化成「说一句和今天有关的话」
+      contextZh = `朋友问你今天练过的「${clampWords(exampleEn || chunk, 10)}」怎么用，用这个词块答一句。`;
+    }
+    state.tomorrowDraft = {
+      chunk,
+      exampleEn: String(exampleEn || chunk).trim(),
+      tipZh: String(tipZh || '').trim(),
+      contextZh
+    };
+    renderTomorrowPreview();
+  }
+
+  function renderTomorrowPreview() {
+    const box = el('tomorrow-preview');
+    if (!box) return;
+    const draft = state.tomorrowDraft;
+    if (!draft) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const input = el('tomorrow-context-input');
+    if (input && input.value !== draft.contextZh) input.value = draft.contextZh;
+    const kw = el('tomorrow-keyword');
+    if (kw) {
+      kw.textContent = `卡住时只提醒：${keywordFromChunk(draft.chunk)}`;
+      kw.hidden = false;
+    }
+    const back = el('tomorrow-back');
+    if (back) back.textContent = draft.exampleEn;
     const status = el('tomorrow-status');
-    const res = addChunkCard({ chunk: String(text || '').trim(), exampleEn: exampleEn || String(text).trim(), tipZh, source: 'studio' });
+    if (status) status.textContent = '确认正面情景够具体，再点「明天考我」写入 1/2/4/8 天队列。';
+  }
+
+  function saveTomorrowDraft() {
+    const draft = state.tomorrowDraft;
+    const status = el('tomorrow-status');
+    if (!draft) {
+      if (status) status.textContent = '先从上面挑一句或手写一个词块，生成卡面后再入库。';
+      return;
+    }
+    const ctx = el('tomorrow-context-input').value.trim();
+    if (!ctx) {
+      if (status) status.textContent = '正面情景不能留空：写一句明天能直接答的中文问题。';
+      return;
+    }
+    const res = addChunkCard({
+      chunk: draft.chunk,
+      exampleEn: draft.exampleEn,
+      tipZh: draft.tipZh || `提示词：${keywordFromChunk(draft.chunk)}`,
+      contexts: [ctx],
+      source: 'studio'
+    });
     if (status) {
       status.textContent = res.ok
-        ? `已存「${res.card.chunk}」，明天 ${res.due} 第 1 步会先闭卷考它。`
+        ? `已存「${res.card.chunk}」：明天 ${res.due} 第 1 步闭卷考「${ctx}」。`
         : res.message;
     }
     if (res.ok) {
+      state.tomorrowDraft = null;
       renderChunkQueueMini();
+      renderWarmupEntry();
+      renderDailyChunkSummary();
+      renderTomorrowPreview();
       showToast('已加入明日复习队列');
     }
   }
@@ -3254,6 +3525,13 @@
     el('filter-all-btn').textContent = `全部 (${sorted.length})`;
     el('filter-must-btn').textContent = `只看必改硬伤 (${mustCount})`;
     el('filter-good-btn').textContent = `好句留用 (${keepGood.length})`;
+    const onlyBtn = el('only-targets-btn');
+    if (onlyBtn) {
+      onlyBtn.textContent = `只看目标 (${state.abTargets.length})`;
+      onlyBtn.hidden = !state.abTargets.length;
+      onlyBtn.classList.toggle('active', state.onlyTargets);
+      onlyBtn.setAttribute('aria-selected', state.onlyTargets ? 'true' : 'false');
+    }
     el('filter-all-btn').classList.toggle('active', state.fixFilter === 'all');
     el('filter-must-btn').classList.toggle('active', state.fixFilter === 'must');
     el('filter-good-btn').classList.toggle('active', state.fixFilter === 'good');
@@ -3667,9 +3945,30 @@
   }
 
   function renderABSection() {
-    const recorded = state.queue.filter(q => q.blob);
+    const allRecorded = state.queue.filter(q => q.blob);
     const list = el('ab-list');
     renderAbFocusBar();
+
+    // 默认只聚焦「勾了目标的题」，其余题用轻按钮切换
+    const targetQ = new Set();
+    for (const key of state.abTargets) {
+      const found = getSortedFixes().find(x => x.key === key);
+      if (found) targetQ.add(Number(found.fx.qIndex));
+    }
+    const useFocus = state.abOnlyTargets && targetQ.size > 0 && allRecorded.some(q => targetQ.has(Number(q.qIndex)));
+    const recorded = useFocus ? allRecorded.filter(q => targetQ.has(Number(q.qIndex))) : allRecorded;
+
+    const scopeBtn = el('ab-scope-btn');
+    if (scopeBtn) {
+      scopeBtn.hidden = !targetQ.size || allRecorded.length < 2;
+      scopeBtn.textContent = useFocus ? '看本轮其他题' : '只看目标题';
+    }
+    const scopeBadge = el('ab-scope-badge');
+    if (scopeBadge) {
+      scopeBadge.textContent = useFocus
+        ? `只看目标题（${recorded.length} / ${allRecorded.length}）`
+        : `全部已录 ${allRecorded.length} 题`;
+    }
 
     const cards = recorded.map(item => {
       const ab = state.abTakes[item.qIndex] || { activeTrack: 'A', targetSec: item.part === 'part2' && !item.isFollowUp ? 120 : null };
@@ -3772,9 +4071,11 @@
     } else {
       const empty = document.createElement('p');
       empty.className = 'sub';
-      empty.textContent = state.queue.length
-        ? '本轮没有可回放的首录音频（本地录音超过 7 天或 40 条会自动清理），可回考场台重新录一轮再来做二录对比。'
-        : '还没有本轮练习记录，先完成一轮脱稿首录吧。';
+      empty.textContent = useFocus && allRecorded.length
+        ? '你锁定的目标题暂时没有可回放的首录音频（超过 7 天或 40 条会自动清理），可点「看本轮其他题」或回考场台重录。'
+        : allRecorded.length
+          ? '本轮没有可回放的首录音频（本地录音超过 7 天或 40 条会自动清理），可回考场台重新录一轮再来做二录对比。'
+          : '还没有本轮练习记录，先完成一轮脱稿首录吧。';
       list.replaceChildren(empty);
     }
     const hasAnyB = Object.values(state.abTakes).some(t => t.blob);
@@ -4342,7 +4643,7 @@
       for (const r of todayLog) revCnt[r.result] = (revCnt[r.result] || 0) + 1;
       lines.push('', '### 今日闭卷复习（3 档结果）');
       if (todayLog.length) {
-        lines.push(`- 独立说出 ${revCnt.independent} 张 ｜ 看词后说出 ${revCnt.hinted} 张 ｜ 还卡 ${revCnt.stuck} 张`);
+        lines.push(`- 独立说出 ${revCnt.independent} 张 ｜ 提示后说出 ${revCnt.hinted} 张 ｜ 还卡 ${revCnt.stuck} 张`);
         for (const r of todayLog.slice(0, 10)) {
           lines.push(`  - [${r.type === 'chunk' ? '小词块' : '热身'}] ${r.label || ''} — ${reviewResultZh(r.result)}`);
         }
@@ -4857,10 +5158,16 @@
     unlockSpeech();
     startWarmupDeck();
   });
+  // 跳过这步 = 只折起第 1 步并顺滑展开下一步，绝不直接跳进考场
   el('skip-warmup-btn').addEventListener('click', () => {
     unlockSpeech();
-    startExamSession();
+    const next = getDailyChunk() ? 2 : 3;
+    openHomeStep(next, { scroll: true });
+    showToast(next === 2 ? '已跳过闭卷复习 → 第 2 步今日小词块' : '已跳过闭卷复习 → 今日主练');
   });
+  for (const btn of document.querySelectorAll('.step-toggle')) {
+    btn.addEventListener('click', () => openHomeStep(Number(btn.dataset.step) || 1));
+  }
   el('wu-exit-btn').addEventListener('click', () => {
     stopWarmupTimer();
     if (state.recorder) stopRecorder(true);
@@ -4871,23 +5178,21 @@
   el('wu-speak-safe-btn').addEventListener('click', () => {
     const entry = state.deckItems[state.wuIndex];
     if (!entry) return;
-    if (entry.kind === 'chunk') {
-      const target = entry.card.exampleEn || entry.card.chunk;
-      if (target) speakEnglish(target, true);
-    } else if (entry.item?.safeEn) {
-      speakEnglish(entry.item.safeEn, true);
-    }
+    const ans = deckAnswerFor(entry);
+    if (ans.speakText) speakEnglish(ans.speakText, true);
   });
   el('wu-speak-up-btn').addEventListener('click', () => {
     const entry = state.deckItems[state.wuIndex];
-    if (entry?.kind === 'warmup' && entry.item?.upgradeEn) speakEnglish(entry.item.upgradeEn, true);
+    if (!entry) return;
+    if (entry.kind === 'chunk') speakEnglish(entry.card.chunk, true);
+    else if (entry.item?.upgradeEn) speakEnglish(entry.item.upgradeEn, true);
   });
   el('wu-rec-btn').addEventListener('click', () => {
     if (state.recorder) stopRecorder(false);
     else startRecorder({ type: 'warmup' });
   });
-  el('wu-hint-btn').addEventListener('click', revealChunkKeyword);
-  el('wu-flip-btn').addEventListener('click', flipWarmupCard);
+  el('wu-check-btn').addEventListener('click', revealWarmupAnswer);
+  el('wu-hint-btn').addEventListener('click', revealWarmupHint);
   el('wu-fail-btn').addEventListener('click', () => markDeckCard('stuck'));
   el('wu-hinted-btn').addEventListener('click', () => markDeckCard('hinted'));
   el('wu-pass-btn').addEventListener('click', () => markDeckCard('independent'));
@@ -4898,8 +5203,7 @@
   el('wu-to-chunk-btn').addEventListener('click', () => {
     showView('home');
     renderHomeView();
-    const card = el('chunk-card');
-    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    openHomeStep(2, { scroll: true });
   });
   el('wu-replay-btn').addEventListener('click', () => {
     unlockSpeech();
@@ -4912,15 +5216,14 @@
     if (dc) speakEnglish(dc.exampleEn || dc.chunk, true);
   });
   el('chunk-mask-btn').addEventListener('click', toggleChunkMask);
-  el('chunk-reveal-btn').addEventListener('click', () => {
-    state.chunkDrill.masked = false;
-    state.chunkDrill.started = true;
-    renderDailyChunk();
-    el('chunk-drill-status').textContent = '已展开参考：把两句说完再回来入库。';
-  });
   el('chunk-add-queue-btn').addEventListener('click', () => {
     const dc = getDailyChunk();
     if (!dc) return;
+    const inQueue = (loadData().chunks || []).some(c => !c.graduated && c.chunk.toLowerCase() === dc.chunk.toLowerCase());
+    if (inQueue) {
+      openHomeStep(3, { scroll: true });
+      return;
+    }
     const res = addChunkCard({
       chunk: dc.chunk,
       exampleEn: dc.exampleEn,
@@ -4937,7 +5240,8 @@
       renderDailyChunk();
       renderChunkQueueMini();
       renderWarmupEntry();
-      showToast('已加入 1/2/4/8 天复习队列');
+      showToast('已加入 1/2/4/8 天复习队列，去主练');
+      openHomeStep(3, { scroll: true });
     }
   });
 
@@ -4974,11 +5278,19 @@
   });
   el('studio-export-btn').addEventListener('click', exportMinimalMarkdown);
   el('ai-verify-b-btn').addEventListener('click', verifyTakeBBatch);
-  el('ab-focus-filter-btn').addEventListener('click', () => {
+  // 二录焦点条：英文改写默认遮住，需要时才偷看
+  el('ab-peek-en-btn').addEventListener('click', () => {
+    state.abShowEn = !state.abShowEn;
+    renderAbFocusBar();
+  });
+  el('ab-scope-btn').addEventListener('click', () => {
+    state.abOnlyTargets = !state.abOnlyTargets;
+    renderABSection();
+  });
+  el('only-targets-btn').addEventListener('click', () => {
     state.onlyTargets = !state.onlyTargets;
     state.fixFilter = 'all';
     renderFixesSection();
-    renderAbFocusBar();
   });
   el('ab-focus-clear-btn').addEventListener('click', () => {
     state.abTargets = [];
@@ -4986,16 +5298,28 @@
     saveActiveStudio();
     renderFixesSection();
     renderABSection();
+    showStudioStep(1);
   });
+  for (const seg of document.querySelectorAll('.studio-seg')) {
+    seg.addEventListener('click', () => showStudioStep(Number(seg.dataset.studioStep) || 1));
+  }
+  el('studio-to-ab-btn').addEventListener('click', () => showStudioStep(2));
+  el('studio-to-finish-btn').addEventListener('click', () => showStudioStep(3));
   el('tomorrow-add-btn').addEventListener('click', () => {
     const input = el('tomorrow-input');
     const text = input.value.trim();
     if (!text) {
-      el('tomorrow-status').textContent = '先写一个 4–6 词的小词块，再存入。';
+      el('tomorrow-status').textContent = '先写一个 4–6 词的词块或一句英文，再生成卡面。';
       return;
     }
-    saveTomorrowCard({ text, exampleEn: text, tipZh: '自建卡' });
+    startTomorrowDraft({ text, exampleEn: text, tipZh: '' });
     input.value = '';
+  });
+  el('tomorrow-save-btn').addEventListener('click', saveTomorrowDraft);
+  el('tomorrow-cancel-btn').addEventListener('click', () => {
+    state.tomorrowDraft = null;
+    renderTomorrowPreview();
+    el('tomorrow-status').textContent = '已取消，可再挑一句。';
   });
 
   // Memory drawer events
@@ -5193,7 +5517,7 @@
 
     if (event.key === 'Enter') {
       const nextBtn = el('exam-next-btn');
-      if (nextBtn && !nextBtn.disabled) {
+      if (nextBtn && !nextBtn.disabled && !nextBtn.hidden) {
         event.preventDefault();
         nextBtn.click();
       }

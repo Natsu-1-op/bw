@@ -1217,6 +1217,140 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
 .wu-chip--stuck { background: var(--card); color: var(--muted); border-color: var(--line-mid); }
 .wu-legend-note { font-size: 11.5px; color: var(--muted-soft); line-height: 1.5; }
 
+/* ---------- 首页 3 步手风琴 ---------- */
+.step-card { padding: 16px 20px; }
+.step-card.is-collapsed { padding-block: 13px; }
+.step-toggle {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.step-toggle:hover:not(:disabled) { background: none; color: inherit; }
+.step-toggle .step-title { flex: 1 1 180px; display: block; }
+.step-toggle .card-title { display: block; margin-top: 4px; }
+.step-summary {
+  flex: 0 0 auto;
+  align-self: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted-soft);
+  font-variant-numeric: tabular-nums;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step-summary:empty { display: none; }
+.step-body { margin-top: 12px; }
+
+/* ---------- 复习卡：作答态 / 核对态 ---------- */
+.wu-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wu-actions .big-start-btn { flex: 1 1 200px; }
+/* 第二入口要看得见：给「卡住了，给个提示」加回描边 */
+.wu-actions .ghost { border-color: var(--line-mid); background: var(--card); padding-inline: 16px; }
+.wu-actions .ghost:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  background: #f8fafc;
+  color: var(--heading);
+}
+.wu-answer-inline {
+  padding: 12px 14px;
+  border-radius: var(--r-module);
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 8px;
+}
+.wu-answer-inline .quote-safe, .wu-answer-inline .quote-up { padding: 8px 10px; }
+.fold-inline > summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--primary);
+  list-style: none;
+}
+.fold-inline > summary::-webkit-details-marker { display: none; }
+.fold-inline > summary::after { content: ' ＋'; }
+.fold-inline[open] > summary::after { content: ' －'; }
+.fold-inline > summary:hover { text-decoration: underline; }
+
+/* ---------- 精修台 3 步分段 ---------- */
+.studio-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  background: rgba(15, 23, 42, 0.045);
+  border-radius: 12px;
+}
+.studio-seg {
+  min-height: 34px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: none;
+  white-space: normal;
+}
+.studio-seg:hover:not(:disabled) { background: rgba(255, 255, 255, 0.7); border-color: transparent; }
+.studio-seg.active {
+  background: var(--card);
+  color: var(--primary);
+  border-color: var(--primary-line);
+  box-shadow: var(--shadow-sm);
+}
+.studio-step { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.studio-step > * { min-width: 0; }
+.step-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-module);
+  border: 1px solid var(--line);
+  background: #fbfcfd;
+}
+.step-foot .big-start-btn { flex: 1 1 220px; }
+.step-foot .sub { margin: 0; flex: 1 1 100%; }
+
+/* ---------- 明日卡预览 ---------- */
+.tomorrow-preview {
+  padding: 14px 16px;
+  border-radius: var(--r-module);
+  border: 1px dashed var(--primary-line);
+  background: linear-gradient(180deg, #f8faff 0%, #fbfcfd 100%);
+  display: grid;
+  gap: 8px;
+}
+.tomorrow-preview .wu-hint-word { margin-top: 4px; }
+.ab-focus-en-masked { color: var(--muted-soft) !important; }
+.ab-focus-bar .ghost { border-color: var(--line-mid); background: var(--card); }
+.ab-focus-bar .ghost:hover:not(:disabled) { border-color: var(--line-strong); background: #fff; }
+
+/* 考场台次级按钮：要有描边，别退化成纯文字 */
+#exam-recap-btn, #exam-rerecord-btn { border-color: var(--line-mid); background: var(--card); }
+#exam-recap-btn:hover:not(:disabled), #exam-rerecord-btn:hover:not(:disabled) { border-color: var(--line-strong); background: #f8fafc; }
+
+
 .pack-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .pack-title-line {
   display: block;
@@ -1431,6 +1565,10 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   .phrase-card .row { gap: 6px; }
   .phrase-card .row button { padding-inline: 11px; font-size: 13px; }
   .program-card { padding: 14px 16px; }
+  .step-card { padding: 14px 16px; }
+  .step-card.is-collapsed { padding-block: 12px; }
+  .studio-seg { font-size: 11px; padding: 5px 4px; }
+  .step-foot { padding: 10px 12px; }
   .step-head { gap: 10px; flex-wrap: wrap; }
   .step-head .warmup-status { width: 100%; justify-content: space-between; }
   .chunk-target { font-size: 17px; }
