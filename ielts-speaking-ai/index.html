@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f6f7f9">
   <link rel="icon" href="data:,">
   <title>雅思口语 · AI 深度学习考场</title>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <script defer src="topics.js"></script>
-  <script defer src="app.js?v=16"></script>
+  <script defer src="app.js?v=17"></script>
 </head>
 <body>
   <header class="wrap topbar">
@@ -59,37 +59,102 @@
         </div>
       </section>
 
-      <section id="warmup-entry-card" class="card">
-        <div class="section-head">
-          <div>
-            <span class="badge accent">5 分钟开口闯关 · 0 Token</span>
-            <h2 class="card-title">今日 3 关热身</h2>
+      <!-- 0 · 6 周进度（紧凑单行卡） -->
+      <section id="program-card" class="card program-card" hidden>
+        <div class="program-head">
+          <span id="program-week" class="badge accent">第 1 周 · Day 1</span>
+          <span id="program-phase" class="program-phase"></span>
+          <span id="program-total" class="program-total">6 周计划</span>
+        </div>
+        <div class="program-track" aria-hidden="true">
+          <div id="program-fill" class="program-fill"></div>
+        </div>
+        <p id="program-goal" class="program-goal"></p>
+        <p id="program-baseline" class="stat-line"></p>
+      </section>
+
+      <!-- 1 · 闭卷复习：到期小词块 + 今日热身 -->
+      <section id="warmup-entry-card" class="card step-card">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">1</span>
+          <div class="step-title">
+            <span class="badge accent">6 分钟 · 0 Token</span>
+            <h2 class="card-title">闭卷复习</h2>
           </div>
           <div class="warmup-status">
-            <span id="warmup-progress-badge" class="badge">0 / 3</span>
-            <div id="warmup-dots" class="warmup-dots" aria-label="热身进度"></div>
+            <span id="warmup-progress-badge" class="badge">0 / 0</span>
+            <div id="warmup-dots" class="warmup-dots" aria-label="今日复习进度"></div>
           </div>
         </div>
 
-        <div class="warmup-legend top-gap">
-          <span class="wu-chip wu-chip--repair">原错急救</span>
-          <span class="wu-chip wu-chip--rapid">15s 快问</span>
-          <span class="wu-chip wu-chip--para">绕述挑战</span>
+        <p id="review-summary" class="sub"></p>
+
+        <div class="wu-legend-row">
+          <span class="wu-chip wu-chip--pass">独立说出</span>
+          <span class="wu-chip wu-chip--hint">看词后说出</span>
+          <span class="wu-chip wu-chip--stuck">还卡</span>
+          <span class="wu-legend-note">严格按「揭提示前」的表现排 1 / 2 / 4 / 8 天</span>
         </div>
 
         <div class="cta-row top-gap">
-          <button id="start-warmup-btn" class="primary" type="button">开始开麦热身</button>
-          <button id="skip-warmup-btn" class="ghost" type="button">跳过，直接开考</button>
+          <button id="start-warmup-btn" class="primary" type="button">开始闭卷复习</button>
+          <button id="skip-warmup-btn" class="ghost" type="button">跳过这步</button>
         </div>
       </section>
 
-      <section class="card">
-        <div class="section-head">
-          <div>
-            <span id="pack-date-badge" class="badge ok">今日课程包</span>
-            <h2 id="pack-title" class="card-title">正在读取今日课程…</h2>
+      <!-- 2 · 今日 1 个小词块 -->
+      <section id="chunk-card" class="card step-card" hidden>
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <div class="step-title">
+            <span class="badge accent">7 分钟 · 0 Token</span>
+            <h2 class="card-title">今日 1 个小词块</h2>
+          </div>
+          <span id="chunk-stage-badge" class="badge">先造 2 句</span>
+        </div>
+
+        <div id="chunk-hero" class="chunk-hero">
+          <p id="chunk-target" class="chunk-target"></p>
+          <p id="chunk-example" class="chunk-example"></p>
+          <p id="chunk-tip" class="sub"></p>
+          <div id="chunk-pron" class="chunk-pron"></div>
+        </div>
+
+        <div class="cta-row top-gap">
+          <button id="chunk-speak-btn" type="button">听英音示范</button>
+          <button id="chunk-mask-btn" class="primary" type="button">遮住英文，开始造 2 句</button>
+        </div>
+
+        <div id="chunk-drill" class="chunk-drill top-gap" hidden>
+          <p class="sub" style="margin:0;">用这个词块各说 1 句，说完点「已开口」；说不顺可以录一遍自己听。</p>
+          <div id="chunk-scenario-list" class="chunk-scenario-list top-gap-sm"></div>
+          <div class="row top-gap-sm">
+            <button id="chunk-add-queue-btn" class="primary" type="button" disabled>加入 1/2/4/8 天复习队列</button>
+            <button id="chunk-reveal-btn" class="ghost" type="button">看完整参考</button>
+          </div>
+          <p id="chunk-drill-status" class="sub" role="status"></p>
+        </div>
+
+        <p id="chunk-status" class="sub" role="status"></p>
+        <div id="chunk-queue-mini" class="chunk-queue-mini"></div>
+      </section>
+
+      <!-- 3 · 今日主练 -->
+      <section class="card step-card">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">3</span>
+          <div class="step-title">
+            <span class="badge accent">10 分钟首录 + 8 分钟精修二录</span>
+            <h2 class="card-title">今日主练</h2>
           </div>
           <span id="pack-time-badge" class="badge">约 35 分钟</span>
+        </div>
+
+        <div class="pack-head top-gap-sm">
+          <div>
+            <span id="pack-date-badge" class="badge ok">今日课程包</span>
+            <strong id="pack-title" class="pack-title-line">正在读取今日课程…</strong>
+          </div>
         </div>
 
         <div class="mode-switch top-gap" role="group" aria-label="练习模式选择">
@@ -139,8 +204,8 @@
       </section>
     </section>
 
-    <!-- 视图 1.5：单卡沉浸式开口闯关 -->
-    <section id="view-warmup" class="view-stack" hidden aria-label="单卡热身闯关">
+    <!-- 视图 1.5：闭卷复习单卡流（到期小词块 + 热身卡） -->
+    <section id="view-warmup" class="view-stack" hidden aria-label="闭卷复习单卡流">
       <div class="card">
         <div class="wu-progress-track" aria-hidden="true">
           <div id="wu-progress-fill" class="wu-progress-fill"></div>
@@ -156,7 +221,8 @@
 
         <div id="wu-front-stage" class="top-gap">
           <div id="wu-prompt-area" class="wu-prompt-box"></div>
-          <div class="meter-wrap top-gap">
+          <p id="wu-hint-word" class="wu-hint-word" hidden></p>
+          <div id="wu-meter" class="meter-wrap top-gap">
             <div class="row space-between">
               <span id="wu-timer-text" class="clock-text">00:08</span>
               <span class="pace-hint">0 Token 脱口试说（不剧透答案）</span>
@@ -167,9 +233,17 @@
           </div>
           <div class="row top-gap">
             <button id="wu-rec-btn" type="button">试说录音（可选）</button>
-            <button id="wu-flip-btn" class="primary" type="button">翻面核对</button>
+            <button id="wu-hint-btn" class="ghost" type="button">揭 1 个关键词</button>
+            <button id="wu-flip-btn" type="button">看完整参考</button>
           </div>
           <audio id="wu-audio" class="top-gap-sm" controls hidden style="width:100%; height:38px;"></audio>
+
+          <div class="cta-row top-gap">
+            <button id="wu-pass-btn" class="primary big-start-btn" type="button">独立说出</button>
+            <button id="wu-hinted-btn" type="button">看词后说出</button>
+            <button id="wu-fail-btn" class="ghost" type="button">还卡，明天再练</button>
+          </div>
+          <p class="sub">按「揭提示前」的真实表现点一次即可，系统会自己排下次复习日。</p>
         </div>
 
         <div id="wu-back-stage" class="top-gap" hidden>
@@ -182,20 +256,17 @@
               <button id="wu-speak-up-btn" type="button">朗读升级句</button>
             </div>
           </div>
-          <div class="cta-row top-gap">
-            <button id="wu-fail-btn" class="ghost" type="button">还卡壳，明天再练</button>
-            <button id="wu-pass-btn" class="primary big-start-btn" type="button">脱口顺过</button>
-          </div>
         </div>
 
         <div id="wu-done-stage" class="top-gap" hidden>
           <div class="review-notice">
-            <strong>嘴已热开，今日热身闯关完成</strong>
-            <p class="sub">刚才唤醒的句式可以直接带进接下来的脱稿首录。</p>
+            <strong>闭卷复习完成</strong>
+            <p id="wu-done-summary" class="sub"></p>
           </div>
           <div class="cta-row top-gap">
-            <button id="wu-to-exam-btn" class="primary big-start-btn" type="button">直接进入今日脱稿首录</button>
-            <button id="wu-replay-btn" class="ghost" type="button">再刷一遍热身</button>
+            <button id="wu-to-chunk-btn" class="primary big-start-btn" type="button">去第 2 步 · 今日小词块</button>
+            <button id="wu-to-exam-btn" type="button">直接进入今日脱稿首录</button>
+            <button id="wu-replay-btn" class="ghost" type="button">再刷一遍</button>
           </div>
         </div>
       </div>
@@ -308,6 +379,7 @@
 
         <div id="band-grid" class="band-grid top-gap"></div>
         <p id="band-summary" class="band-summary top-gap-sm"></p>
+        <div id="pron-watch" class="pron-watch top-gap" hidden></div>
 
         <details class="fold-block top-gap">
           <summary class="panel-summary">
@@ -333,6 +405,13 @@
           <button id="filter-good-btn" class="tab-btn" type="button" role="tab" aria-selected="false">好句留用 (0)</button>
         </div>
         <div id="fixes-list" class="fixes-list top-gap"></div>
+        <details id="rejected-fixes" class="fold-block top-gap" hidden>
+          <summary class="panel-summary">
+            <span>疑似误报已过滤（逐字稿里找不到该片段）</span>
+            <span id="rejected-count" class="badge">0 条</span>
+          </summary>
+          <div id="rejected-list" class="rejected-list top-gap-sm"></div>
+        </details>
         <div id="keepgood-list" class="fixes-list top-gap" hidden></div>
       </section>
 
@@ -357,6 +436,16 @@
           </details>
         </div>
         <p id="ab-overall-summary" class="ab-overall-summary" hidden></p>
+        <div id="ab-focus-bar" class="ab-focus-bar top-gap" hidden>
+          <div class="row space-between">
+            <strong id="ab-focus-title">本次二录只盯这 1–2 件事</strong>
+            <div class="row">
+              <button id="ab-focus-filter-btn" class="ghost" type="button">只看目标</button>
+              <button id="ab-focus-clear-btn" class="ghost" type="button">清空</button>
+            </div>
+          </div>
+          <ol id="ab-focus-list" class="ab-focus-list"></ol>
+        </div>
         <div id="ab-list" class="ab-list top-gap"></div>
         <p id="ab-verify-status" class="sub" role="status"></p>
       </section>
@@ -367,6 +456,23 @@
           <span class="badge">0 Token 录音自检</span>
         </div>
         <div id="transfer-list" class="transfer-list top-gap"></div>
+      </section>
+
+      <section id="tomorrow-card" class="card">
+        <div class="section-head">
+          <div>
+            <span class="badge accent">收尾 4 分钟</span>
+            <h2 class="card-title">留 1–2 张明日复习卡</h2>
+          </div>
+          <span class="badge">4–6 词</span>
+        </div>
+        <p class="sub">从今天的精修或好句里挑一句，明天第 1 步会先闭卷考它；不挑也行，直接归档。</p>
+        <div id="tomorrow-suggestions" class="chunk-suggest-list top-gap"></div>
+        <div class="row top-gap-sm">
+          <input id="tomorrow-input" type="text" placeholder="或自己写一张：grab a bite before the lecture" style="flex:1 1 240px;">
+          <button id="tomorrow-add-btn" type="button">存为明日复习卡</button>
+        </div>
+        <p id="tomorrow-status" class="sub" role="status"></p>
       </section>
     </section>
   </main>

@@ -1151,6 +1151,263 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
 .toast--error { background: rgba(153, 27, 27, 0.95); }
 .toast:empty { display: none; }
 
+/* ---------- 6 周进度 · 四段式学习路径 ---------- */
+.program-card { padding: 16px 20px; }
+.program-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.program-phase {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--heading);
+}
+.program-total { font-size: 11.5px; color: var(--muted-soft); font-variant-numeric: tabular-nums; }
+.program-track {
+  height: 3px;
+  margin-top: 10px;
+  border-radius: var(--r-pill);
+  background: rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+}
+.program-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: var(--r-pill);
+  background: var(--primary);
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.program-goal {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.program-goal:empty { display: none; }
+
+/* 步骤卡：编号 + 标题 + 右侧状态 */
+.step-head { display: flex; align-items: flex-start; gap: 12px; }
+.step-num {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 2px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-line);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.step-title { flex: 1 1 auto; min-width: 0; }
+.step-title .card-title { margin-top: 4px; }
+.step-head .warmup-status { flex: 0 0 auto; }
+.step-head > .badge { flex: 0 0 auto; }
+
+.wu-legend-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 12px; }
+.wu-chip--pass { background: var(--ok-bg); color: var(--ok); border-color: var(--ok-line); }
+.wu-chip--hint { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
+.wu-chip--stuck { background: var(--card); color: var(--muted); border-color: var(--line-mid); }
+.wu-legend-note { font-size: 11.5px; color: var(--muted-soft); line-height: 1.5; }
+
+.pack-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.pack-title-line {
+  display: block;
+  margin-top: 6px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--heading);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 第 2 步 · 今日小词块 ---------- */
+.chunk-hero {
+  margin-top: 14px;
+  padding: 18px 16px;
+  border-radius: var(--r-module);
+  background: linear-gradient(180deg, #f8faff 0%, #fbfcfd 100%);
+  border: 1px solid var(--primary-line);
+  display: grid;
+  gap: 8px;
+}
+.chunk-target {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--heading);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.chunk-example { margin: 0; font-size: 14px; line-height: 1.65; color: var(--ink); overflow-wrap: anywhere; }
+.chunk-pron { display: flex; flex-wrap: wrap; gap: 6px; }
+.chunk-pron-item {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-mid);
+  background: var(--card);
+  font-size: 11.5px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chunk-pron-item:hover { border-color: var(--primary-line); color: var(--primary); }
+
+.chunk-drill {
+  padding: 14px;
+  border-radius: var(--r-module);
+  background: #fbfcfd;
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.chunk-scenario-list { display: grid; gap: 8px; }
+.chunk-scenario {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  display: grid;
+  gap: 8px;
+}
+.chunk-scenario.is-done { border-color: var(--ok-line); background: var(--ok-bg); }
+.chunk-scenario-text { margin: 0; font-size: 14px; line-height: 1.6; color: var(--heading); overflow-wrap: anywhere; }
+.chunk-scenario-step { font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chunk-scenario .row { gap: 6px; }
+.chunk-scenario audio { height: 34px; }
+
+.chunk-queue-mini {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chunk-queue-mini:empty { display: none; }
+.chunk-queue-mini strong { color: var(--ink); font-weight: 600; }
+
+/* 小词块候选 / 明日卡 */
+.chunk-suggest-list { display: grid; gap: 8px; }
+.chunk-suggest {
+  justify-content: space-between;
+  text-align: left;
+  gap: 10px;
+  padding: 10px 12px;
+  min-height: 0;
+  white-space: normal;
+  background: #fbfcfd;
+  line-height: 1.55;
+}
+.chunk-suggest span { min-width: 0; overflow-wrap: anywhere; font-size: 13.5px; }
+.chunk-suggest em { flex: 0 0 auto; font-style: normal; font-size: 11.5px; font-weight: 600; color: var(--primary); }
+
+/* 揭关键词 */
+.wu-hint-word {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.chunk-scaffold { margin: 0; font-size: 12px; color: var(--muted-soft); font-variant-numeric: tabular-nums; }
+
+/* ---------- 易听错发音 · 1 行胶囊条 ---------- */
+.pron-watch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-module);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+}
+.pron-watch-label { font-size: 11.5px; font-weight: 700; color: var(--warn); letter-spacing: 0.02em; }
+.pron-chip {
+  min-height: 0;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(180, 83, 9, 0.2);
+  background: rgba(255, 255, 255, 0.75);
+  color: #8a4a10;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.pron-chip:hover:not(:disabled) { background: #fff; border-color: rgba(180, 83, 9, 0.4); }
+
+/* ---------- 疑似误报过滤区 ---------- */
+.rejected-list { display: grid; gap: 6px; }
+.rejected-item {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: #f8fafc;
+  border: 1px dashed var(--line-mid);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- 二录目标：卡片按钮 + 焦点条 ---------- */
+.target-btn {
+  min-height: 0;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line-mid);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+.target-btn:hover:not(:disabled) { border-color: var(--primary-line); color: var(--primary); background: var(--primary-soft); }
+.target-btn.is-on {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.fix-card.is-target { box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16), var(--shadow-sm); }
+
+.ab-focus-bar {
+  padding: 14px 16px;
+  border-radius: var(--r-module);
+  border: 1px solid var(--primary-line);
+  background: linear-gradient(180deg, #f7faff 0%, #fbfcfd 100%);
+  display: grid;
+  gap: 8px;
+}
+.ab-focus-bar strong { font-size: 13.5px; color: var(--primary); }
+.ab-focus-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--heading);
+}
+.ab-focus-list li { overflow-wrap: anywhere; }
+.ab-focus-list li strong { display: block; font-weight: 600; color: var(--heading); font-size: 13.5px; }
+.ab-focus-list li span { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+
 /* ---------- 响应式：手机 ---------- */
 @media (max-width: 600px) {
   .wrap { padding-inline: 14px; }
@@ -1173,6 +1430,13 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   .tab-btn { padding: 6px 10px; font-size: 12.5px; }
   .phrase-card .row { gap: 6px; }
   .phrase-card .row button { padding-inline: 11px; font-size: 13px; }
+  .program-card { padding: 14px 16px; }
+  .step-head { gap: 10px; flex-wrap: wrap; }
+  .step-head .warmup-status { width: 100%; justify-content: space-between; }
+  .chunk-target { font-size: 17px; }
+  .chunk-hero { padding: 14px; }
+  .ab-focus-bar { padding: 12px 14px; }
+  .wu-legend-note { width: 100%; }
 }
 
 @media (max-width: 520px) {

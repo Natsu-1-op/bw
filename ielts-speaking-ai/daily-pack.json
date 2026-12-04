@@ -1,74 +1,97 @@
 {
-  "date": "2026-12-04",
-  "packTitle": "日常出行与地铁 · GRA 三大惯性专项纠偏",
+  "date": "2026-12-05",
+  "packTitle": "第 1 周 · 第 1 天 · 把熟悉的意思说顺",
   "mode": "part1",
   "estimatedMinutes": 35,
+  "program": {
+    "week": 1,
+    "day": 1,
+    "totalWeeks": 6,
+    "phaseTitle": "第 1–2 周 · 把熟悉意思说顺",
+    "weekGoal": "首句直接答题 + 第二句补一个新细节，不原地重复",
+    "baselineNote": "今日建议顺手留底 1 段 Part 1 与 1 段 Part 2 录音，供第 6 周对照"
+  },
+  "dailyChunk": {
+    "id": "chunk-20261205-shared-bike",
+    "chunk": "ride a shared bike from ... to ...",
+    "exampleEn": "I can ride a shared bike home from the subway station.",
+    "tipZh": "用 ride 而不是 drive；shared bikes 的 /baɪks/ 别读成 backs。",
+    "scenarios": [
+      "场景 1：下地铁后你怎么回宿舍？",
+      "场景 2：宿舍离实验室有点远，你平时怎么过去？"
+    ],
+    "pronTips": [
+      { "word": "shared bikes", "tipZh": "/ʃeəd baɪks/，词尾是 -ks，别读成 backs" },
+      { "word": "scrolling", "tipZh": "/ˈskrəʊlɪŋ/，别读成 square lane" },
+      { "word": "traffic jam", "tipZh": "/ˈtræfɪk dʒæm/，jam 别读成 drum" }
+    ]
+  },
   "warmup": [
     {
-      "id": "w-20261204-repair",
+      "id": "w-20261205-repair",
       "type": "repair",
-      "errorTag": "GRA · 避免 be + 实义动词叠用 / 漏介词",
-      "brokenEn": "Many family members just was see their phones and do not talk each other.",
-      "highlight": "just was see / talk each other",
+      "errorTag": "GRA · 情态动词后必须跟动词原形",
+      "brokenEn": "Last Monday I cannot walked to the station because the traffic was terrible.",
+      "highlight": "cannot walked",
       "timeLimitSec": 8,
-      "safeEn": "Many family members just look at their phones and don't talk to each other.",
-      "upgradeEn": "Many family members simply stay glued to their phones instead of talking to each other.",
-      "note": "去掉多余的 was，just 后直接跟实义动词；talk 和 each other 之间必须加 to。"
+      "safeEn": "Last Monday I couldn't walk to the station because the traffic was terrible.",
+      "upgradeEn": "Last Monday the traffic was so bad that I ended up walking all the way to the station.",
+      "note": "can / can't / could / couldn't 后面永远跟动词原形：couldn't walk，不能加 -ed。"
     },
     {
-      "id": "w-20261204-rapid",
+      "id": "w-20261205-rapid",
       "type": "rapid_qa",
-      "errorTag": "GRA · 不定代词三单漏s / 介词搭配",
-      "questionEn": "Why is it hard for modern families to share meals together?",
-      "mustUseChunk": "everyone has / at the same table",
+      "errorTag": "GRA · 泛指整体系统时不加 the",
+      "questionEn": "Why do so many people still rely on public transport in big cities?",
+      "mustUseChunk": "public transport is",
       "timeLimitSec": 15,
-      "safeEn": "Because everyone has their own schedule, so it's hard to sit at the same table for dinner.",
-      "upgradeEn": "Because everyone has a packed schedule to juggle, family members rarely sit down at the same dinner table.",
-      "note": "把 everyone has 当成一个词连读；餐桌旁用 at the same table，三餐前用 for dinner。"
+      "safeEn": "Because public transport is much cheaper than driving, and you don't have to look for parking.",
+      "upgradeEn": "Because public transport is far more affordable than running a car, and you avoid the parking nightmare entirely.",
+      "note": "泛指整个交通系统时说 public transport，不加 the；特指某一条线路才说 the bus / the line 7。"
     },
     {
-      "id": "w-20261204-para",
+      "id": "w-20261205-para",
       "type": "paraphrase",
-      "errorTag": "GRA · 中式主语直译 / 介词搭配",
-      "conceptZh": "年轻人工作太忙没法自己做饭，所以午饭和晚饭常点外卖",
-      "tabooWords": ["It is too busy for", "in lunch"],
+      "errorTag": "LR · 刷手机＝scroll on my phone",
+      "conceptZh": "地铁上人太多，我只能一直刷手机打发时间",
+      "tabooWords": ["play phone", "scrolling the phone"],
       "timeLimitSec": 10,
-      "safeEn": "Young people are too busy to cook, so they often order takeaways for lunch or dinner.",
-      "upgradeEn": "Young workers lead such busy lives that they rely heavily on takeaways for lunch and dinner.",
-      "note": "永远用人作主语（Young people are too busy to...），三餐前用 for。"
+      "safeEn": "The subway was so crowded that I just kept scrolling on my phone to kill time.",
+      "upgradeEn": "The carriage was packed, so I ended up scrolling through my feed to kill the time.",
+      "note": "刷手机用 scroll on my phone / scroll through my feed；play phone 是中式直译。"
     }
   ],
   "tasks": {
     "part1": {
-      "topic": "Public Transport & Daily Commuting（日常出行与地铁）",
+      "topic": "Daily Routine, Weekends & Study Life（作息、周末与学习）",
       "questions": [
-        "How do you usually travel around your city or campus?",
-        "Do you prefer taking the subway or the bus? Why?",
-        "What do you usually do during a long subway or train ride?",
-        "Do you think public transport in your city needs any improvements?"
+        "What part of your weekday routine do you enjoy most?",
+        "Do you usually plan your weekends in advance?",
+        "Do you prefer studying in the morning or late at night?",
+        "Is there anything you would like to change about your daily routine?"
       ],
       "targetSec": [15, 25],
       "warnSec": 30
     },
     "part2": {
-      "title": "A long journey you enjoyed",
-      "cue": "Describe a long journey you enjoyed.",
+      "title": "A time you solved a problem using technology",
+      "cue": "Describe a time when you solved a problem using technology or the internet.",
       "bullets": [
-        "where you went and how you travelled",
-        "who you went with",
-        "what you did during the journey",
-        "and explain why you enjoyed this journey"
+        "what the problem was",
+        "what technology or website you used",
+        "how it helped you solve the problem",
+        "and explain how you felt about it"
       ],
       "prepSec": 60,
       "speakSec": 120,
-      "followUp": "Do you prefer travelling alone or with friends on long trips?"
+      "followUp": "Do you think people rely too much on technology these days?"
     },
     "part3": {
-      "topic": "Public Transport & Modern Travel",
+      "topic": "Technology & Everyday Problem Solving",
       "seedQuestions": [
-        "Why do many people still prefer driving private cars even when public transport is convenient?",
-        "How has technology changed the way people pass time during long journeys?",
-        "Should cities invest more money in expanding subways or building wider roads?"
+        "Why do some people find it hard to keep up with new technology?",
+        "Do you think technology has made people less patient?",
+        "Should schools teach students to use technology more critically?"
       ],
       "enableDynamicFollowUp": true
     }
@@ -76,13 +99,13 @@
   "transfer": [
     {
       "part": "part1",
-      "prompt": "Is traffic usually heavy where you live, especially during rush hour?",
-      "hint": "15–25 秒：首句直接回应 + 1 个具体场景，注意用人作主语（People are too rushed...）和三单 s。"
+      "prompt": "Do you think you spend too much time on your phone?",
+      "hint": "15–25 秒：先给判断，再补一个具体场景（通勤刷手机 / 睡前刷视频），注意 scrub 三单 s。"
     },
     {
       "part": "part3",
-      "prompt": "Do you think public transport will become completely free in big cities in the future?",
-      "hint": "观点 → 原因/对比 → 例外条件；刻意放慢 15% 语速，防止 is/was + 动词原形。"
+      "prompt": "Will people still need to memorise things if everything can be searched online?",
+      "hint": "观点 → 原因/对比 → 例外条件；刻意放慢 15% 语速，情态动词后记得用动词原形。"
     }
   ]
 }
