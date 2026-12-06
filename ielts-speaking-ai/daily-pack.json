@@ -1,97 +1,97 @@
 {
-  "date": "2026-12-05",
-  "packTitle": "第 1 周 · 第 1 天 · 把熟悉的意思说顺",
+  "date": "2026-12-06",
+  "packTitle": "第 1 周 · 第 2 天 · 天气与季节（锁死一般现在时）",
   "mode": "part1",
   "estimatedMinutes": 35,
   "program": {
     "week": 1,
-    "day": 1,
+    "day": 2,
     "totalWeeks": 6,
     "phaseTitle": "第 1–2 周 · 把熟悉意思说顺",
     "weekGoal": "首句直接答题 + 第二句补一个新细节，不原地重复",
-    "baselineNote": "今日建议顺手留底 1 段 Part 1 与 1 段 Part 2 录音，供第 6 周对照"
+    "baselineNote": "Day 1 控时与正面回答已达标；今日重点：讲日常习惯和客观事实时全程锁死一般现在时，不随口加 -ed"
   },
   "dailyChunk": {
-    "id": "chunk-20261205-shared-bike",
-    "chunk": "ride a shared bike from ... to ...",
-    "exampleEn": "I can ride a shared bike home from the subway station.",
-    "tipZh": "骑单车用 ride 而不是 drive；shared bikes 的 /baɪks/ 别读成 backs。",
+    "id": "chunk-20261206-look-forward-to",
+    "chunk": "really look forward to ...",
+    "exampleEn": "I always plan my weekends in advance because I really look forward to relaxing after a busy week.",
+    "tipZh": "look forward to 里的 to 是介词，后面接名词或动名词（-ing），比如 look forward to the weekend / look forward to resting。",
     "scenarios": [
-      "场景 1：下地铁后你怎么回宿舍？",
-      "场景 2：宿舍离实验室有点远，你平时怎么过去？"
+      "场景 1：工作日学业很累的时候，你最期待周末的什么事？",
+      "场景 2：这个学期快结束时，放假回家你最期待做什么？"
     ],
     "pronTips": [
-      { "word": "shared bikes", "tipZh": "/ʃeəd baɪks/，词尾是 -ks，别读成 backs" },
-      { "word": "scrolling", "tipZh": "/ˈskrəʊlɪŋ/，别读成 square lane" },
-      { "word": "traffic jam", "tipZh": "/ˈtræfɪk dʒæm/，jam 别读成 drum" }
+      { "word": "plan", "tipZh": "/plæn/，咬清 pl- 辅音，别被听成 can" },
+      { "word": "think about", "tipZh": "/θɪŋk əˈbaʊt/，整体连读，别漏掉 about" },
+      { "word": "clearest", "tipZh": "/ˈklɪərɪst/，单音节最高级用 clearest，不说 most clear" }
     ]
   },
   "warmup": [
     {
-      "id": "w-20261205-repair",
+      "id": "w-20261206-repair",
       "type": "repair",
-      "errorTag": "GRA · 情态动词后必须跟动词原形",
-      "brokenEn": "The subway can take you to somewhere you cannot walked before.",
-      "highlight": "cannot walked",
+      "errorTag": "GRA · 日常习惯用一般现在时 / think about",
+      "brokenEn": "I really enjoyed riding my bicycle to campus because I don't need to think anything.",
+      "highlight": "enjoyed / think anything",
       "timeLimitSec": 8,
-      "safeEn": "The subway can take you to places you couldn't walk to before.",
-      "upgradeEn": "The subway gives you easy access to areas you couldn't reach on foot before.",
-      "note": "can / can't / could / couldn't 后面永远跟动词原形（walk / reach），绝不加 -ed。"
+      "safeEn": "I really enjoy riding my bicycle to campus because I don't need to think about anything.",
+      "upgradeEn": "I love cycling to campus because it gives me a mental break and I don't have to think about anything.",
+      "note": "讲每天的习惯用一般现在时 enjoy，不要随口加 -ed；think 接宾语必须带 about。"
     },
     {
-      "id": "w-20261205-rapid",
+      "id": "w-20261206-rapid",
       "type": "rapid_qa",
-      "errorTag": "GRA · 泛指整体系统时不加 the",
-      "questionEn": "Why do so many people still rely on public transport in big cities?",
-      "mustUseChunk": "public transport is",
+      "errorTag": "GRA · 常规要求用一般现在时三单 asks",
+      "questionEn": "Why do you want to change your weekday routine?",
+      "mustUseChunk": "asks us to",
       "timeLimitSec": 15,
-      "safeEn": "Because public transport is much cheaper than driving, and you don't have to look for parking.",
-      "upgradeEn": "Because public transport is far more affordable than running a car, and it saves you the hassle of finding parking.",
-      "note": "泛指整个交通系统时说 public transport，不加 the；特指某一条线路才说 the bus 或 line 7。"
+      "safeEn": "Because I usually stay up late, but my supervisor asks us to get to the lab early in the morning.",
+      "upgradeEn": "Because I tend to stay up late, while my supervisor expects us to arrive at the lab early every morning.",
+      "note": "导师平时的固定要求用一般现在时三单 asks，不要滑成过去时 asked。"
     },
     {
-      "id": "w-20261205-para",
+      "id": "w-20261206-para",
       "type": "paraphrase",
-      "errorTag": "LR · 刷手机＝scroll on my phone",
-      "conceptZh": "地铁上人太多，我只能一直刷手机打发时间",
-      "tabooWords": ["play phone", "square lane"],
+      "errorTag": "LR · 计划周末用 plan / 期待用 look forward to",
+      "conceptZh": "我通常在工作日提前把周末安排好，因为我很期待周末",
+      "tabooWords": ["can my weekends", "want to be at that time"],
       "timeLimitSec": 10,
-      "safeEn": "The subway was so crowded that I just kept scrolling on my phone to pass the time.",
-      "upgradeEn": "The carriage was packed, so I ended up scrolling through my phone to kill time.",
-      "note": "刷手机用 scroll on my phone / scroll through my phone；注意 scrolling 的 /skrəʊlɪŋ/ 发音，别读成 square lane。"
+      "safeEn": "I usually plan my weekends during the week because I really look forward to them.",
+      "upgradeEn": "I like to map out my weekends on weekdays since it gives me something to look forward to.",
+      "note": "计划用 plan（读清 /plæn/），期待直接用 look forward to。"
     }
   ],
   "tasks": {
     "part1": {
-      "topic": "Daily Routine, Weekends & Study Life（作息、周末与学习）",
+      "topic": "Weather & Seasons（天气与季节）",
       "questions": [
-        "What part of your weekday routine do you enjoy most?",
-        "Do you usually plan your weekends in advance?",
-        "Do you prefer studying in the morning or late at night?",
-        "Is there anything you would like to change about your daily routine?"
+        "What kind of weather do you like best?",
+        "What is the weather usually like in your hometown?",
+        "Does the weather ever affect your mood or your daily plans?",
+        "Do you prefer hot summers or cold winters? Why?"
       ],
       "targetSec": [15, 25],
       "warnSec": 30
     },
     "part2": {
-      "title": "A time you solved a problem using technology",
-      "cue": "Describe a time when you solved a problem using technology or the internet.",
+      "title": "A place in your hometown you like to visit",
+      "cue": "Describe a place in your hometown that you like to visit.",
       "bullets": [
-        "what the problem was",
-        "what technology or website you used",
-        "how it helped you solve the problem",
-        "and explain how you felt about it"
+        "where this place is",
+        "when you usually go there",
+        "what you do there",
+        "and explain why you like visiting this place"
       ],
       "prepSec": 60,
       "speakSec": 120,
-      "followUp": "Do you think people rely too much on technology these days?"
+      "followUp": "Has this place changed much in recent years?"
     },
     "part3": {
-      "topic": "Technology & Everyday Problem Solving",
+      "topic": "Weather, Climate & Daily Life",
       "seedQuestions": [
-        "Why do some people find it hard to keep up with new technology?",
-        "Do you think technology has made people less patient?",
-        "Should schools teach students to use technology more critically?"
+        "How does the local climate influence people's daily habits and lifestyle?",
+        "Do you think extreme weather events are becoming more common these days?",
+        "Should cities design more indoor public spaces for bad weather?"
       ],
       "enableDynamicFollowUp": true
     }
@@ -99,13 +99,13 @@
   "transfer": [
     {
       "part": "part1",
-      "prompt": "Do you think you spend too much time on your phone?",
-      "hint": "15–25 秒：先给判断，再补 1 个具体场景（通勤刷手机 / 睡前刷视频），用 scroll on my phone，注意三单 s。"
+      "prompt": "What do you usually do on rainy or freezing cold days?",
+      "hint": "15–25 秒：首句直接答 + 补 1 个具体细节，全程锁死一般现在时（不加 -ed）。"
     },
     {
-      "part": "part3",
-      "prompt": "Will people still need to memorise things if everything can be searched online?",
-      "hint": "观点 → 原因/对比 → 例外条件；刻意放慢 15% 语速，情态动词后记得用动词原形。"
+      "part": "part1",
+      "prompt": "Which season in your hometown is the best time for tourists to visit?",
+      "hint": "首句点出季节 + 给 1 个真实理由（温度/活动），注意三单 s 与介词搭配。"
     }
   ]
 }
