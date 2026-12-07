@@ -718,5 +718,105 @@
   ],
   "note": "situation 在英文里被视为抽象场景，后面引出完整句子时必须用 where（= in which），不能用 that 或直接省略。",
   "page": ""
+ },
+ {
+  "id": "写作-work-09:control over their finances",
+  "book": "写作-work-09",
+  "term": "control over their finances",
+  "meaning": "对自身财务的掌控",
+  "phonetic": "",
+  "source": "写作-work-09 · 写作词块",
+  "sentence": "Although being self-employed may give people a sense of greater control over their finances, it often comes at the cost of financial stability.",
+  "translation": "尽管自主就业可能让人感到对自身财务有更强的掌控力，但这往往以财务稳定为代价。",
+  "target": "control over their finances",
+  "extensions": [
+   {
+    "meaning": "换语境用：对自身财务的掌控",
+    "example": "Learning basic budgeting skills helps young adults gain greater control over their finances.",
+    "translation": "学习基础预算技能有助于年轻人对自身财务获得更强的掌控力。"
+   }
+  ],
+  "note": "control over + 名词 表示“对……的掌控”，比 controlling their own money 更凝练；finances 用复数指个人财务状况。",
+  "page": ""
+ },
+ {
+  "id": "写作-work-09:come at the cost of",
+  "book": "写作-work-09",
+  "term": "come at the cost of",
+  "meaning": "以……为代价",
+  "phonetic": "",
+  "source": "写作-work-09 · 写作词块",
+  "sentence": "Although being self-employed may give people a sense of greater control over their finances, it often comes at the cost of financial stability.",
+  "translation": "尽管自主就业可能让人感到对自身财务有更强的掌控力，但这往往以财务稳定为代价。",
+  "target": "comes at the cost of",
+  "extensions": [
+   {
+    "meaning": "换语境用：以……为代价",
+    "example": "Although online learning can give students more flexibility, it often comes at the cost of face-to-face communication.",
+    "translation": "尽管在线学习能给学生更多灵活性，但它往往以面对面交流为代价。"
+   }
+  ],
+  "note": "利弊题万能让步句型：Although ..., it often comes at the cost of + 名词，替代绝对化的 will not be ...，跨科技、教育、工作、健康话题通用。",
+  "page": ""
+ },
+ {
+  "id": "写作-work-09:cover hidden expenses",
+  "book": "写作-work-09",
+  "term": "cover hidden expenses",
+  "meaning": "承担/支付隐性开支",
+  "phonetic": "",
+  "source": "写作-work-09 · 写作词块",
+  "sentence": "While dealing with customers is only one small part of running a business, self-employed people have to cover hidden expenses.",
+  "translation": "虽然与客户打交道只是经营生意的一小部分，但自主就业者必须承担各种隐性开支。",
+  "target": "cover",
+  "extensions": [
+   {
+    "meaning": "换语境用：承担/支付隐性开支",
+    "example": "Many university students do part-time jobs to cover their daily expenses.",
+    "translation": "许多大学生做兼职以负担日常开销。"
+   }
+  ],
+  "note": "表示“负担/支付费用”用动词 cover + expenses/costs（不用 think of）；While A, B 可把两组对比自然合为一句。",
+  "page": ""
+ },
+ {
+  "id": "写作-work-09:cannot avoid the costs of",
+  "book": "写作-work-09",
+  "term": "cannot avoid the costs of",
+  "meaning": "无法避免……的成本",
+  "phonetic": "",
+  "source": "写作-work-09 · 写作词块",
+  "sentence": "For example, those who start their own business cannot avoid the costs of recruitment and promotion.",
+  "translation": "例如，自己创业的人无法避免招聘和宣传的成本。",
+  "target": "cannot avoid the costs of",
+  "extensions": [
+   {
+    "meaning": "换语境用：无法避免……的成本",
+    "example": "Cities hosting international events cannot avoid the costs of building and maintaining facilities.",
+    "translation": "举办国际赛事的城市无法避免建设和维护场馆的成本。"
+   }
+  ],
+  "note": "cannot avoid + the costs of + 名词 表示“绕不开、必须支付某些成本”；主语用 those who + 动词指代某类人群，避免双谓语撞车。",
+  "page": ""
+ },
+ {
+  "id": "写作-work-09:put a strain on",
+  "book": "写作-work-09",
+  "term": "put a strain on",
+  "meaning": "给……带来压力/负担",
+  "phonetic": "",
+  "source": "写作-work-09 · 写作词块",
+  "sentence": "These ongoing expenses can put a strain on their cash flow.",
+  "translation": "这些持续的开支可能会给他们的现金流带来压力。",
+  "target": "put a strain on",
+  "extensions": [
+   {
+    "meaning": "换语境用：给……带来压力/负担",
+    "example": "An ageing population can put a strain on public healthcare systems.",
+    "translation": "人口老龄化可能会给公共医疗系统带来压力。"
+   }
+  ],
+  "note": "put a strain on + 名词（如 cash flow / public healthcare systems / family budgets）比 decrease 更地道，跨社会、健康、经济话题通用；system 泛指用复数 systems。",
+  "page": ""
  }
 ]
