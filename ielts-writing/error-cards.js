@@ -102,5 +102,29 @@ window.WritingErrorCards = [
     wrong: 'Rich people have a balance eating structure and will not intake over amount sugars.',
     right: 'Wealthy people have a balanced diet and do not consume excessive sugar.',
     note: '“均衡饮食”直接用 a balanced diet（不直译 balance eating structure）；“摄入过多糖分”用 consume excessive sugar（或安全写法 eat too much sugar）。'
+  },
+  {
+    id: '写作-纠错:e1-staffs-expenses',
+    book: '写作-纠错',
+    tag: 'E1 · 集合名词 + E2 搭配',
+    wrong: 'Staffs may not think of expenses of their company and ignore all potential costs.',
+    right: 'Self-employed people may not consider hidden expenses and ignore all potential costs.',
+    note: 'staff 作集合名词不加 s（自主就业写 self-employed people）；“考虑到隐性开支”用 consider hidden expenses，不用 think of。'
+  },
+  {
+    id: '写作-纠错:e2-income-not-stable',
+    book: '写作-纠错',
+    tag: 'E1 · 冠词 + E2 缺 be + 拼写',
+    wrong: 'Although the being self-employed may give them a sense of controlling their own money, it may have a harder situation where the imcome will not stable.',
+    right: 'Although being self-employed may give people a sense of controlling their own money, their income may not be stable.',
+    note: '动名词 being 前不加 the；首次出现用 people 不用 them；形容词 stable 前不能漏 be 动词，注意拼写 income。'
+  },
+  {
+    id: '写作-纠错:e2-cash-flow-in-turn',
+    book: '写作-纠错',
+    tag: 'E2 · 固定搭配 + E3 句子连接',
+    wrong: 'All steps of serving customers will cause money flow decrease, in turn, have a financial difficulty.',
+    right: 'These ongoing expenses can reduce their cash flow. This, in turn, may leave them with financial difficulties.',
+    note: '“现金流”固定用 cash flow（不直译 money flow）；in turn 是副词不能用逗号连两个完整句，需用句号断开并接 This, in turn,。'
   }
 ];
