@@ -818,5 +818,85 @@
   ],
   "note": "put a strain on + 名词（如 cash flow / public healthcare systems / family budgets）比 decrease 更地道，跨社会、健康、经济话题通用；system 泛指用复数 systems。",
   "page": ""
+ },
+ {
+  "id": "写作-technology-10:bring significant benefits by",
+  "book": "写作-technology-10",
+  "term": "bring significant benefits by",
+  "meaning": "通过……带来显著益处",
+  "phonetic": "",
+  "source": "写作-technology-10 · 写作词块",
+  "sentence": "I strongly believe that driverless vehicles will bring significant safety benefits by reducing road accidents.",
+  "translation": "我坚信无人驾驶车辆将通过减少道路事故带来显著的安全益处。",
+  "target": "bring significant",
+  "extensions": [
+   {
+    "meaning": "换语境用：通过……带来显著益处",
+    "example": "Building more parks in cities can bring significant health benefits by improving air quality.",
+    "translation": "在城市修建更多公园可以通过改善空气质量带来显著的健康益处。"
+   }
+  ],
+  "note": "句式结构：bring significant + 领域词(safety/health/economic) + benefits by + 动词-ing，在议论文首句直接亮明核心优势与实现路径。",
+  "page": ""
+ },
+ {
+  "id": "写作-technology-10:result in avoidable",
+  "book": "写作-technology-10",
+  "term": "result in avoidable",
+  "meaning": "导致本可避免的……",
+  "phonetic": "",
+  "source": "写作-technology-10 · 写作词块",
+  "sentence": "Although most drivers try their best to focus on the road, fatigue or phone notifications may distract them and result in avoidable collisions.",
+  "translation": "尽管大多数司机尽力专注路况，但疲劳或手机通知仍可能让他们分心，导致本可避免的碰撞。",
+  "target": "result in avoidable",
+  "extensions": [
+   {
+    "meaning": "换语境用：导致本可避免的……",
+    "example": "A lack of clear communication can result in avoidable errors at work.",
+    "translation": "缺乏清晰沟通会导致工作中本可避免的失误。"
+   }
+  ],
+  "note": "result in 接后果名词，avoidable + 复数负面名词（collisions / errors / delays）比 lead to some problems 更精准凝练。",
+  "page": ""
+ },
+ {
+  "id": "写作-technology-10:by contrast",
+  "book": "写作-technology-10",
+  "term": "by contrast",
+  "meaning": "相比之下（引出两方对比）",
+  "phonetic": "",
+  "source": "写作-technology-10 · 写作词块",
+  "sentence": "By contrast, nothing can distract a machine, as it simply follows a set program.",
+  "translation": "相比之下，没有什么能让机器分心，因为它只是按设定好的程序运行。",
+  "target": "By contrast,",
+  "extensions": [
+   {
+    "meaning": "换语境用：相比之下（引出两方对比）",
+    "example": "By contrast, online courses allow students to learn at their own pace.",
+    "translation": "相比之下，在线课程允许学生按自己的节奏学习。"
+   }
+  ],
+  "note": "句首副词短语后加逗号，用来承接前一句的弱点/现状并引出另一方的优势或差异，比硬写 however 更显对比层次。",
+  "page": ""
+ },
+ {
+  "id": "写作-technology-10:minimise human error",
+  "book": "写作-technology-10",
+  "term": "minimise human error",
+  "meaning": "减少人为失误",
+  "phonetic": "",
+  "source": "写作-technology-10 · 写作词块",
+  "sentence": "As a result, autonomous vehicles can not only minimise human error but also make it safer for passengers to commute every day.",
+  "translation": "因此，自动驾驶汽车不仅能减少人为失误，还能让乘客每天的通勤更安全。",
+  "target": "minimise human error",
+  "extensions": [
+   {
+    "meaning": "换语境用：减少人为失误",
+    "example": "Using intelligent systems in hospitals can help doctors minimise human error.",
+    "translation": "在医院使用智能系统可以帮助医生减少人为失误。"
+   }
+  ],
+  "note": "human error 常作不可数概念使用，不加 s；前面常配动词 minimise 或 reduce，跨科技、医疗、职场话题通用。",
+  "page": ""
  }
 ]
