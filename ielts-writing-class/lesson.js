@@ -2,11 +2,170 @@
 
 const $ = id => document.getElementById(id);
 const key = 'ielts-writing-class-v1';
+const timerStorageKey = 'ielts-writing-class-timer-v1';
 const limit = 3_000_000;
 let data = {active: '', lessons: {}, drafts: {}};
+let timers = {};
 let lesson;
 let copyFeedbackTimer;
+let timerInterval;
 const status = message => { $('status').textContent = message; };
+
+try {
+  const storedTimers = JSON.parse(localStorage.getItem(timerStorageKey));
+  if (storedTimers && typeof storedTimers === 'object') timers = storedTimers;
+} catch {}
+
+function saveTimers() {
+  try { localStorage.setItem(timerStorageKey, JSON.stringify(timers)); } catch {}
+}
+
+function defaultTimerMode() {
+  const text = (lesson && (lesson.rounds.at(-1)?.next || lesson.task)) || '';
+  if (/\b40\s*分钟/.test(text)) return 2400;
+  if (/\b20\s*分钟/.test(text)) return 1200;
+  if (/\b10\s*分钟/.test(text)) return 600;
+  return 720;
+}
+
+function getTimerState(k = lesson ? draftKey() : '') {
+  if (!k) return null;
+  if (!Object.hasOwn(timers, k)) {
+    timers[k] = {modeSec: defaultTimerMode(), elapsedMs: 0, running: false, startedAt: 0, pausedByUser: false, alerted: false};
+  }
+  return timers[k];
+}
+
+function currentElapsedMs(state) {
+  if (!state) return 0;
+  return state.running && state.startedAt ? state.elapsedMs + Math.max(0, Date.now() - state.startedAt) : state.elapsedMs;
+}
+
+function formatClock(totalSeconds) {
+  const sec = Math.max(0, Math.floor(totalSeconds));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function formatDurationCn(ms) {
+  const sec = Math.max(1, Math.round(ms / 1000));
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  if (m === 0) return s + ' 秒';
+  return s === 0 ? m + ' 分' : m + ' 分 ' + s + ' 秒';
+}
+
+function beepTimerDone() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch {}
+}
+
+function syncTimerUI() {
+  const bar = $('timer-bar');
+  if (!bar || !lesson) return;
+  const state = getTimerState();
+  const elapsedMs = currentElapsedMs(state);
+  const elapsedSec = Math.floor(elapsedMs / 1000);
+  const modeSec = state.modeSec;
+
+  $('timer-preset').value = String(modeSec);
+  $('timer-toggle').textContent = state.running ? '暂停' : (elapsedMs > 0 ? '继续' : '开始');
+
+  bar.classList.remove('is-running', 'is-warning', 'is-overtime');
+  if (modeSec > 0) {
+    const remainingSec = modeSec - elapsedSec;
+    if (remainingSec <= 0) {
+      const overSec = -remainingSec;
+      $('timer-display').textContent = '00:00';
+      $('timer-note').textContent = overSec > 0 ? '已到时 · 超时 +' + formatClock(overSec) : '已到时 · 可继续收尾';
+      bar.classList.add('is-overtime');
+      if (state.running && !state.alerted) {
+        state.alerted = true;
+        saveTimers();
+        beepTimerDone();
+        status('限时已到！可继续收尾，总用时仍在记录。');
+      }
+    } else if (remainingSec <= 30 && elapsedMs > 0) {
+      $('timer-display').textContent = formatClock(remainingSec);
+      $('timer-note').textContent = '最后 30 秒：扫一遍 E1/E2';
+      bar.classList.add('is-warning');
+    } else {
+      $('timer-display').textContent = formatClock(remainingSec);
+      $('timer-note').textContent = state.running
+        ? '计时中 · 复制时自动附带用时'
+        : (elapsedMs > 0 ? '已暂停 · 已用 ' + formatDurationCn(elapsedMs) : '打字自动开始计时');
+      if (state.running) bar.classList.add('is-running');
+    }
+  } else {
+    $('timer-display').textContent = formatClock(elapsedSec);
+    $('timer-note').textContent = state.running
+      ? '正计时中 · 复制时自动附带用时'
+      : (elapsedMs > 0 ? '已暂停 · 正计时' : '打字自动开始计时');
+    if (state.running) bar.classList.add('is-running');
+  }
+}
+
+function startTimer() {
+  const state = getTimerState();
+  if (!state || state.running) return;
+  state.running = true;
+  state.startedAt = Date.now();
+  state.pausedByUser = false;
+  saveTimers();
+  syncTimerUI();
+}
+
+function pauseTimer(byUser = true) {
+  const state = getTimerState();
+  if (!state || !state.running) return;
+  state.elapsedMs = currentElapsedMs(state);
+  state.running = false;
+  state.startedAt = 0;
+  if (byUser) state.pausedByUser = true;
+  saveTimers();
+  syncTimerUI();
+}
+
+function resetTimer() {
+  const state = getTimerState();
+  if (!state) return;
+  state.elapsedMs = 0;
+  state.running = false;
+  state.startedAt = 0;
+  state.pausedByUser = false;
+  state.alerted = false;
+  saveTimers();
+  syncTimerUI();
+}
+
+function timerSummarySuffix() {
+  const state = getTimerState();
+  if (!state) return '';
+  const elapsedMs = currentElapsedMs(state);
+  if (elapsedMs < 1000) return '';
+  const used = formatDurationCn(elapsedMs);
+  if (state.modeSec > 0) {
+    const mins = Math.round(state.modeSec / 60);
+    const overMs = elapsedMs - state.modeSec * 1000;
+    if (overMs >= 1000) return '（用时 ' + used + ' · ' + mins + ' 分钟限时，超时 ' + formatDurationCn(overMs) + '）';
+    return '（用时 ' + used + ' · ' + mins + ' 分钟限时）';
+  }
+  return '（用时 ' + used + ' · 正计时）';
+}
 
 function save() {
   try {
@@ -246,6 +405,7 @@ function render() {
   $('active-notes').replaceChildren(...(last ? renderNotes(last, true) : []));
   $('active-original').replaceChildren(...(last ? [renderOriginal(last)] : []));
   syncAnnotationStates();
+  syncTimerUI();
   $('history').hidden = !last;
   $('rounds').replaceChildren(...lesson.rounds.map(renderRound).reverse());
 }
@@ -334,12 +494,35 @@ $('paste').onsubmit = event => {
   $('paste-panel').open = false;
 };
 $('draft').oninput = () => {
+  const timerState = getTimerState();
+  if (timerState && !timerState.running && timerState.elapsedMs === 0 && !timerState.pausedByUser && $('draft').value.trim()) {
+    startTimer();
+  }
   data.drafts[draftKey()] = $('draft').value;
   if (save()) status('');
   updateCount();
   updateRestore();
   syncAnnotationStates();
 };
+$('timer-toggle').onclick = () => {
+  const state = getTimerState();
+  if (!state) return;
+  if (state.running) pauseTimer(true);
+  else startTimer();
+};
+$('timer-reset').onclick = () => {
+  resetTimer();
+  status('计时已重置。');
+};
+$('timer-preset').onchange = event => {
+  const state = getTimerState();
+  if (!state) return;
+  state.modeSec = Number(event.target.value) || 0;
+  state.alerted = false;
+  saveTimers();
+  syncTimerUI();
+};
+timerInterval = setInterval(syncTimerUI, 250);
 $('restore').onclick = () => {
   const last = lesson && lesson.rounds.at(-1);
   if (!last) return;
@@ -368,7 +551,8 @@ $('active-notes').addEventListener('click', event => {
 });
 $('editor').onsubmit = async event => {
   event.preventDefault();
-  const context = '练习：' + lesson.id + '\n' + $('draft-label').textContent + '\n\n';
+  pauseTimer(true);
+  const context = '练习：' + lesson.id + '\n' + $('draft-label').textContent + timerSummarySuffix() + '\n\n';
   try {
     await navigator.clipboard.writeText(context + $('draft').value);
     status('已复制。把草稿粘贴到聊天中，老师就能基于原文批注。');

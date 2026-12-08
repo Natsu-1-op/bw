@@ -38,6 +38,66 @@ h2 { margin-bottom: .45rem; }
   flex-wrap: wrap;
 }
 #draft-label { display: block; margin-bottom: .5rem; font-weight: 650; color: var(--heading); }
+.timer-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 .65rem;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--surface-alt, #f8fafc);
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.timer-bar.is-running {
+  border-color: #93c5fd;
+  background: rgba(147, 197, 253, .12);
+}
+.timer-bar.is-warning {
+  border-color: #f59e0b;
+  background: #fffbeb;
+}
+.timer-bar.is-overtime {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+.timer-main {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.timer-display {
+  font-size: 1.2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .02em;
+  color: var(--heading);
+}
+.timer-bar.is-warning .timer-display { color: #b45309; }
+.timer-bar.is-overtime .timer-display { color: #b91c1c; }
+.timer-note {
+  font-size: .8rem;
+  color: var(--muted, #6b7280);
+}
+.timer-bar.is-warning .timer-note { color: #b45309; font-weight: 600; }
+.timer-bar.is-overtime .timer-note { color: #b91c1c; font-weight: 600; }
+.timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.timer-controls select,
+.timer-controls button {
+  margin-top: 0;
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: .82rem;
+}
+.timer-controls select { width: auto; }
 #draft { line-height: 1.7; font-size: 1rem; }
 #rounds > details { margin-top: .75rem; }
 #rounds summary { font-weight: 650; }

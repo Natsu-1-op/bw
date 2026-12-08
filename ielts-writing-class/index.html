@@ -6,11 +6,11 @@
   <meta name="description" content="写初稿、按批注修改，回看每一轮的写作练习。">
   <title>雅思写作 · 练习与批注</title>
   <link rel="stylesheet" href="../ielts-writing/style.css">
-  <link rel="stylesheet" href="lesson.css?v=5">
+  <link rel="stylesheet" href="lesson.css?v=6">
   <script defer src="../ielts-writing/sync-core.js"></script>
   <script defer src="../ielts-writing/firebase-config.js"></script>
   <script defer src="../ielts-writing/cloud.js?v=2"></script>
-  <script defer src="lesson.js?v=7"></script>
+  <script defer src="lesson.js?v=8"></script>
 </head>
 <body>
   <header class="wrap brand">
@@ -77,6 +77,24 @@
           <div class="editor-head">
             <label for="draft" id="draft-label"></label>
             <span id="count" class="sub"></span>
+          </div>
+          <div class="timer-bar" id="timer-bar" aria-label="写作计时器">
+            <div class="timer-main">
+              <span class="timer-display" id="timer-display">12:00</span>
+              <span class="timer-note" id="timer-note">打字自动开始计时</span>
+            </div>
+            <div class="timer-controls">
+              <label class="sr-only" for="timer-preset">计时模式</label>
+              <select id="timer-preset" aria-label="计时模式">
+                <option value="720" selected>12 分钟</option>
+                <option value="600">10 分钟</option>
+                <option value="1200">20 分钟</option>
+                <option value="2400">40 分钟</option>
+                <option value="0">正计时</option>
+              </select>
+              <button type="button" id="timer-toggle">开始</button>
+              <button type="button" id="timer-reset">重置</button>
+            </div>
           </div>
           <textarea id="draft" rows="9" maxlength="16000" lang="en" spellcheck="false" aria-describedby="count"></textarea>
           <div class="actions">
