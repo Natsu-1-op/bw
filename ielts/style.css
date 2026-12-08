@@ -1,39 +1,56 @@
 :root {
   color-scheme: light;
-  background: #f5f7fb;
-  color: #334155;
-  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --sunken: #f7f8fa;
+  --border: #e6e8eb;
+  --line: #eff1f3;
+  --text: #1d2129;
+  --text-2: #4e5969;
+  --text-3: #86909c;
+  --primary: #1f5fd6;
+  --primary-hover: #1a52ba;
+  --primary-soft: #ecf2fd;
+  background: var(--canvas);
+  color: var(--text);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; }
-main { width: min(100%, 760px); margin: auto; padding: 24px 16px; }
-h1 { margin: 0 0 16px; color: #0f172a; font-size: 25px; }
+body { margin: 0; min-height: 100vh; }
+main { width: min(100%, 760px); margin: auto; padding: 24px 16px max(32px, env(safe-area-inset-bottom)); }
+h1 { margin: 0 0 16px; color: var(--text); font-size: 20px; line-height: 28px; font-weight: 600; }
 nav { display: grid; gap: 12px; }
 nav a {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: white;
-  box-shadow: 0 2px 8px rgb(15 23 42 / 3%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
   text-decoration: none;
-  color: #0f172a;
+  color: var(--text);
+  transition: border-color .15s ease, background-color .15s ease, transform .12s ease;
 }
-nav a:hover { border-color: #93c5fd; }
-nav a:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+nav a:hover { border-color: #c8d9f8; background: #fbfcfe; }
+nav a:active { transform: scale(.99); }
+nav a:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 nav span {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
-  flex: 0 0 38px;
-  border-radius: 6px;
-  background: #2563eb;
-  color: white;
-  font-weight: 700;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 600;
 }
 strong, small { display: block; }
-strong { font-size: 18px; }
-small { color: #64748b; font-size: 14px; }
+strong { font-size: 16px; line-height: 24px; font-weight: 600; color: var(--text); }
+small { color: var(--text-3); font-size: 13px; line-height: 20px; margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01ms !important; }
+}

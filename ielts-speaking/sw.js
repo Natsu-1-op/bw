@@ -1,5 +1,5 @@
 const cachePrefix = 'ielts-speaking-shell-';
-const cacheName = cachePrefix + 'v8';
+const cacheName = cachePrefix + 'v9';
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(cacheName).then(cache =>

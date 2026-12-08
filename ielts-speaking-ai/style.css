@@ -6,48 +6,53 @@
 :root {
   color-scheme: light;
 
-  /* 画布与墨色 */
-  --paper: #f6f7f9;
-  --card: #ffffff;
-  --ink: #334155;
-  --heading: #0f172a;
-  --muted: #64748b;
-  --muted-soft: #94a3b8;
+  /* 中性色 */
+  --canvas: #f4f5f7;
+  --surface: #ffffff;
+  --sunken: #f7f8fa;
+  --border: #e6e8eb;
+  --paper: var(--canvas);
+  --card: var(--surface);
+  --ink: #4e5969;
+  --heading: #1d2129;
+  --muted: #86909c;
+  --muted-soft: #c2c7cf;
 
-  /* 主色：克制深蓝 */
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --primary-soft: #eff4ff;
-  --primary-line: #dbe4fb;
+  /* 品牌蓝 */
+  --primary: #1f5fd6;
+  --primary-hover: #1a52ba;
+  --primary-soft: #ecf2fd;
+  --primary-line: #d4e2fa;
 
-  /* 语义色（低饱和，纸感） */
-  --danger: #b91c1c;
-  --danger-bg: #fef2f2;
-  --danger-line: #f6dede;
-  --warn: #b45309;
-  --warn-bg: #fffbeb;
-  --warn-line: #f7e8c4;
-  --ok: #15803d;
-  --ok-bg: #f0fdf4;
-  --ok-line: #d6efdc;
+  /* 语义色（低饱和专用） */
+  --danger: #c93a3a;
+  --danger-bg: #fdeeee;
+  --danger-line: #f5d0d0;
+  --warn: #c26a00;
+  --warn-bg: #fff4e5;
+  --warn-line: #f3d6ad;
+  --ok: #23855a;
+  --ok-bg: #e8f6ef;
+  --ok-line: #c7e8d7;
 
-  /* 线条与阴影 */
-  --line: rgba(15, 23, 42, 0.07);
-  --line-mid: rgba(15, 23, 42, 0.1);
-  --line-strong: rgba(15, 23, 42, 0.14);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
-  --shadow-pop: 0 1px 2px rgba(15, 23, 42, 0.05), 0 18px 48px rgba(15, 23, 42, 0.14);
+  /* 线条与阴影：默认无阴影，仅浮层用轻微阴影 */
+  --line: #eff1f3;
+  --line-mid: #e6e8eb;
+  --line-strong: #d0d5dd;
+  --shadow-sm: none;
+  --shadow-card: none;
+  --shadow-pop: 0 8px 24px rgba(15, 23, 42, 0.08);
 
   /* 圆角阶梯 */
-  --r-card: 16px;
-  --r-module: 12px;
-  --r-btn: 10px;
+  --r-card: 12px;
+  --r-module: 8px;
+  --r-btn: 8px;
   --r-pill: 999px;
 
   color: var(--ink);
   background: var(--paper);
-  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font: 15px/22px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -98,7 +103,7 @@ main { padding-top: 8px; padding-bottom: max(56px, env(safe-area-inset-bottom));
   color: #fff;
   font-size: 14px;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(30, 64, 175, 0.22);
+  box-shadow: none;
 }
 .top-links { display: flex; gap: 2px; }
 .top-links a {
@@ -262,12 +267,12 @@ button:disabled { cursor: default; opacity: 0.45; }
   background: var(--primary);
   color: #fff;
   font-weight: 600;
-  box-shadow: 0 1px 2px rgba(30, 64, 175, 0.16), 0 6px 16px rgba(30, 64, 175, 0.16);
+  box-shadow: none;
 }
 .primary:hover:not(:disabled) {
   background: var(--primary-hover);
   border-color: var(--primary-hover);
-  box-shadow: 0 2px 4px rgba(29, 78, 216, 0.2), 0 10px 22px rgba(29, 78, 216, 0.2);
+  box-shadow: none;
 }
 
 /* 幽灵按钮：次级操作，无框 */
@@ -384,9 +389,9 @@ button:disabled { cursor: default; opacity: 0.45; }
 /* ---------- 视图 1：热身入口 ---------- */
 .resume-card {
   border-color: var(--primary-line);
-  background: linear-gradient(180deg, #f7faff 0%, #ffffff 62%);
+  background: var(--surface);
 }
-.resume-card .primary { box-shadow: 0 1px 2px rgba(30, 64, 175, 0.14), 0 8px 18px rgba(30, 64, 175, 0.14); }
+.resume-card .primary { box-shadow: none; }
 
 /* 首页一行极简台账：本周练了几天 / 累计多少题 */
 .stat-line {
@@ -478,7 +483,7 @@ button:disabled { cursor: default; opacity: 0.45; }
 .wu-prompt-box {
   padding: 22px 20px;
   border-radius: var(--r-module);
-  background: linear-gradient(180deg, #fbfcfe 0%, #f8fafc 100%);
+  background: var(--sunken);
   border: 1px solid var(--line);
   display: grid;
   gap: 12px;
@@ -534,7 +539,7 @@ button:disabled { cursor: default; opacity: 0.45; }
   padding: 30px 20px;
   text-align: center;
   border-radius: var(--r-module);
-  background: linear-gradient(135deg, #f8fafc 0%, #eef2f9 100%);
+  background: var(--sunken);
   border: 1px solid var(--line);
   position: relative;
   overflow: hidden;
@@ -778,7 +783,7 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.32), var(--shadow-card);
   border-color: #93b4f8;
 }
-.fix-card.is-done { background: linear-gradient(180deg, #f7fdf9 0%, #ffffff 55%); border-color: var(--ok-line); }
+.fix-card.is-done { background: var(--ok-bg); border-color: var(--ok-line); }
 .fix-card > .row:first-child strong { color: var(--heading); font-size: 14px; }
 
 /* 三层视觉阶梯 */
@@ -997,7 +1002,7 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
 .bottom-sheet {
   margin: auto auto 0;
   width: min(100%, 820px);
-  border-radius: 20px 20px 0 0;
+  border-radius: 16px 16px 0 0;
   border-bottom: 0;
   animation: sheet-up 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -1337,7 +1342,7 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   padding: 14px 16px;
   border-radius: var(--r-module);
   border: 1px dashed var(--primary-line);
-  background: linear-gradient(180deg, #f8faff 0%, #fbfcfd 100%);
+  background: var(--sunken);
   display: grid;
   gap: 8px;
 }
@@ -1368,7 +1373,7 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   margin-top: 14px;
   padding: 18px 16px;
   border-radius: var(--r-module);
-  background: linear-gradient(180deg, #f8faff 0%, #fbfcfd 100%);
+  background: var(--sunken);
   border: 1px solid var(--primary-line);
   display: grid;
   gap: 8px;
@@ -1524,7 +1529,7 @@ audio::-webkit-media-controls-panel { background: #f1f5f9; }
   padding: 14px 16px;
   border-radius: var(--r-module);
   border: 1px solid var(--primary-line);
-  background: linear-gradient(180deg, #f7faff 0%, #fbfcfd 100%);
+  background: var(--primary-soft);
   display: grid;
   gap: 8px;
 }
