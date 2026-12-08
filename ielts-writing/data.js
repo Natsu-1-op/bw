@@ -58,7 +58,7 @@
         if (JSON.stringify(latest) !== JSON.stringify(catalog)) {
           catalog = latest;
           writeLocal(catalogKey, catalog);
-          window.WritingCloud.schedule();
+          window.WritingCloud?.schedule();
         }
         emit();
       }
@@ -85,7 +85,7 @@
       progress = sync.merge(progress, {[id]: record});
       saveProgress();
       emit();
-      window.WritingCloud.schedule();
+      window.WritingCloud?.schedule();
       return localSaved;
     },
     exportBackup() {
@@ -102,7 +102,7 @@
       saveProgress();
       localSaved = writeLocal(catalogKey, catalog) && localSaved;
       emit();
-      window.WritingCloud.schedule();
+      window.WritingCloud?.schedule();
       return localSaved;
     }
   });

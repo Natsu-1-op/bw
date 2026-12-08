@@ -29,7 +29,7 @@
   function writeLocal(key, value) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
-      window.WritingCloud.schedule();
+      window.WritingCloud?.schedule();
       return true;
     } catch {
       return false;
@@ -113,10 +113,18 @@
       urlGroupApplied = true;
     }
     const all = available('');
-    const counts = new Map();
-    for (const word of all) counts.set(word.book, (counts.get(word.book) || 0) + 1);
-    const options = [['', '全部写作（' + all.length + ' 张可练）']];
-    for (const name of names) options.push([name, name + '（' + (counts.get(name) || 0) + ' 张可练）']);
+    const newQuota = remainingNewQuota(now);
+    const countPlayable = list => {
+      const learned = list.filter(word => progress[word.id]).length;
+      return learned + Math.min(list.length - learned, newQuota);
+    };
+    const byBook = new Map();
+    for (const word of all) {
+      if (!byBook.has(word.book)) byBook.set(word.book, []);
+      byBook.get(word.book).push(word);
+    }
+    const options = [['', '全部写作（' + countPlayable(all) + ' 张可练）']];
+    for (const name of names) options.push([name, name + '（' + countPlayable(byBook.get(name) || []) + ' 张可练）']);
     const signature = JSON.stringify(options);
     if (signature !== groupSignature) {
       $('group').replaceChildren(...options.map(([value, title]) => new Option(title, value)));
