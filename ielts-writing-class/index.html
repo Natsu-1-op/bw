@@ -10,7 +10,7 @@
   <script defer src="../ielts-writing/sync-core.js"></script>
   <script defer src="../ielts-writing/firebase-config.js"></script>
   <script defer src="../ielts-writing/cloud.js?v=2"></script>
-  <script defer src="lesson.js?v=8"></script>
+  <script defer src="lesson.js?v=9"></script>
 </head>
 <body>
   <header class="wrap brand">
@@ -96,7 +96,7 @@
               <button type="button" id="timer-reset">重置</button>
             </div>
           </div>
-          <textarea id="draft" rows="9" maxlength="16000" lang="en" spellcheck="false" aria-describedby="count"></textarea>
+          <textarea id="draft" rows="9" maxlength="16000" lang="en" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-gramm="false" data-gramm_editor="false" data-enable-grammarly="false" aria-describedby="count"></textarea>
           <div class="actions">
             <button class="primary" id="copy" type="submit" disabled>复制草稿发给老师</button>
             <button type="button" id="restore" hidden>恢复本轮原文</button>

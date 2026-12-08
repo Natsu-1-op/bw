@@ -21,11 +21,13 @@ function saveTimers() {
 }
 
 function defaultTimerMode() {
-  const text = (lesson && (lesson.rounds.at(-1)?.next || lesson.task)) || '';
-  if (/\b40\s*分钟/.test(text)) return 2400;
-  if (/\b20\s*分钟/.test(text)) return 1200;
-  if (/\b10\s*分钟/.test(text)) return 600;
-  return 720;
+  const last = lesson && lesson.rounds.at(-1);
+  const text = (lesson && (last?.next || lesson.task)) || '';
+  if (/(?<!\d)40\s*分钟/.test(text)) return 2400;
+  if (/(?<!\d)20\s*分钟/.test(text)) return 1200;
+  if (/(?<!\d)12\s*分钟/.test(text)) return 720;
+  if (/(?<!\d)10\s*分钟/.test(text)) return 600;
+  return last ? 0 : 720;
 }
 
 function getTimerState(k = lesson ? draftKey() : '') {
@@ -170,7 +172,7 @@ function timerSummarySuffix() {
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(data));
-    window.WritingCloud.schedule();
+    window.WritingCloud?.schedule();
     return true;
   } catch {
     status('浏览器暂时无法保存。请保留这一页，或导出本课记录。');
@@ -246,6 +248,7 @@ function accept(raw) {
   if (string(exportedDraft, 16000) && !Object.hasOwn(data.drafts, savedKey)) {
     data.drafts[savedKey] = exportedDraft;
   }
+  pauseTimer(false);
   data.active = incoming.id;
   render();
   if (!save()) return false;
@@ -397,7 +400,8 @@ function render() {
   $('draft-label').textContent = last ? '我的第 ' + lesson.rounds.length + ' 次改稿' : '我的初稿';
   clearTimeout(copyFeedbackTimer);
   $('copy').textContent = copyButtonDefaultText();
-  $('draft').value = data.drafts[draftKey()] ?? last?.draft ?? '';
+  const nextDraft = data.drafts[draftKey()] ?? last?.draft ?? '';
+  if ($('draft').value !== nextDraft) $('draft').value = nextDraft;
   updateCount();
   updateRestore();
   $('review').hidden = !last;
@@ -429,6 +433,7 @@ try {
 }
 
 $('lessons').onchange = event => {
+  pauseTimer(false);
   data.active = event.target.value;
   render();
   if (save()) status('');
@@ -576,11 +581,13 @@ $('export').onclick = () => {
 };
 window.addEventListener('storage', event => {
   if (event.key !== key || !event.newValue) return;
-  const stored = JSON.parse(event.newValue);
-  if (stored?.lessons && stored.drafts) {
-    data = stored;
-    render();
-  }
+  try {
+    const stored = JSON.parse(event.newValue);
+    if (stored?.lessons && stored.drafts) {
+      data = stored;
+      render();
+    }
+  } catch {}
 });
 window.addEventListener('hashchange', openLink);
 render();
