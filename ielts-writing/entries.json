@@ -898,5 +898,65 @@
   ],
   "note": "human error 常作不可数概念使用，不加 s；前面常配动词 minimise 或 reduce，跨科技、医疗、职场话题通用。",
   "page": ""
+ },
+ {
+  "id": "写作-society-11:give full control over",
+  "book": "写作-society-11",
+  "term": "give full control over",
+  "meaning": "让……完全掌控……",
+  "phonetic": "",
+  "source": "写作-society-11 · 写作词块",
+  "sentence": "Many people value owning a house rather than renting one, as having a property gives them full control over their own residence.",
+  "translation": "许多人看重买房而非租房，因为拥有房产能让他们完全掌控自己的住所。",
+  "target": "full control over",
+  "extensions": [
+   {
+    "meaning": "换语境用：让……完全掌控……",
+    "example": "Remote work can give employees full control over their daily schedules.",
+    "translation": "远程办公能让员工完全掌控自己的日常安排。"
+   }
+  ],
+  "note": "结构：give sb. full control over + 名词（their own residence / their daily schedules / their finances）；动名词作主语时动词用单三 gives。",
+  "page": ""
+ },
+ {
+  "id": "写作-society-11:no choice but to",
+  "book": "写作-society-11",
+  "term": "no choice but to",
+  "meaning": "别无选择只能……",
+  "phonetic": "",
+  "source": "写作-society-11 · 写作词块",
+  "sentence": "For example, property owners may sell the house before the lease ends, leaving renters with no choice but to move out.",
+  "translation": "例如，房东可能在租期结束前卖掉房子，让租客别无选择只能搬走。",
+  "target": "no choice but to",
+  "extensions": [
+   {
+    "meaning": "换语境用：别无选择只能……",
+    "example": "Rents in city centres are rising, leaving young people with no choice but to move to the suburbs.",
+    "translation": "市中心的房租不断上涨，让许多年轻人别无选择只能搬到郊区。"
+   }
+  ],
+  "note": "常和逗号分词结果结构连用：完整句, leaving sb. with no choice but to + 动词原形（逗号后用 leaving，不用原形 leave）。",
+  "page": ""
+ },
+ {
+  "id": "写作-society-11:face ongoing uncertainty",
+  "book": "写作-society-11",
+  "term": "face ongoing uncertainty",
+  "meaning": "面临持续的不确定性",
+  "phonetic": "",
+  "source": "写作-society-11 · 写作词块",
+  "sentence": "Therefore, while buying an apartment may require a large financial commitment, tenants still have to face ongoing uncertainty.",
+  "translation": "因此，尽管买房可能需要巨大的财务投入，租客仍不得不面临持续的不确定性。",
+  "target": "face ongoing uncertainty",
+  "extensions": [
+   {
+    "meaning": "换语境用：面临持续的不确定性",
+    "example": "Freelancers may face ongoing uncertainty without a stable income.",
+    "translation": "没有稳定的收入，自由职业者可能面临持续的不确定性。"
+   }
+  ],
+  "note": "表达被动承受不稳定用 face ongoing uncertainty（不用主动冒险的 take risks）；uncertainty 不可数，不加 a。",
+  "page": ""
  }
 ]
