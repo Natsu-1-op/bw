@@ -126,5 +126,45 @@ window.WritingErrorCards = [
     wrong: 'All steps of serving customers will cause money flow decrease, in turn, have a financial difficulty.',
     right: 'These ongoing expenses can reduce their cash flow. This, in turn, may leave them with financial difficulties.',
     note: '“现金流”固定用 cash flow（不直译 money flow）；in turn 是副词不能用逗号连两个完整句，需用句号断开并接 This, in turn,。'
+  },
+  {
+    id: '写作-纠错:e5-driverless-pronoun',
+    book: '写作-纠错',
+    tag: 'E5 · 复数指代一致',
+    wrong: 'I strongly believe that driverless vehicles will be a major choice, as it may effectively reduce traffic accidents.',
+    right: 'I strongly believe that driverless vehicles will be a major choice, as they may effectively reduce traffic accidents.',
+    note: '前面主语 driverless vehicles 是复数，后半句指代必须用 they，不能用 it。'
+  },
+  {
+    id: '写作-纠错:e4-not-only-modal',
+    book: '写作-纠错',
+    tag: 'E4 · 并列情态动词不重复',
+    wrong: 'Driverless cars can not only decrease traffic accidents but also can make it safer for passengers.',
+    right: 'Driverless cars can not only decrease traffic accidents but also make it safer for passengers.',
+    note: '情态动词 can 已经放在 not only 前面统领两个动作，but also 后面不再重复加 can。'
+  },
+  {
+    id: '写作-纠错:e1-real-estate-pay-rent',
+    book: '写作-纠错',
+    tag: 'E1 · 不可数名词 + E2 搭配',
+    wrong: 'Owning a real estate rather than paying for householders gives people full control.',
+    right: 'Owning real estate rather than paying rent gives people full control.',
+    note: 'real estate 不可数不加 a；“付房租”用 paying rent（pay for sb 会被读成替某人买单，householder 指住户而非房东）。'
+  },
+  {
+    id: '写作-纠错:e1-for-example-consequences',
+    book: '写作-纠错',
+    tag: 'E1 · 固定短语 + E2 词义',
+    wrong: 'For examples, landlords can easily sell their houses but renters will suffer the causes.',
+    right: 'For example, landlords can easily sell their houses, but renters will suffer the consequences.',
+    note: '固定短语 For example 不加 s；“承担后果”用 suffer the consequences（causes 是原因，意思写反了）。'
+  },
+  {
+    id: '写作-纠错:e2-renting-take-risks',
+    book: '写作-纠错',
+    tag: 'E2 · 主语搭配 + 主动/被动语义',
+    wrong: 'Although buying an apartment may cost a hugh amount of money, renting a house will take uncertain risks.',
+    right: 'While buying an apartment may require a large financial commitment, tenants still have to face ongoing uncertainty.',
+    note: '“租房”本身不能去 take risks，且 take risks 偏主动冒险；租客被动承受不稳定用 tenants face ongoing uncertainty，注意拼写 huge。'
   }
 ];
