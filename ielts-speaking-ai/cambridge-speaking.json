@@ -1,0 +1,674 @@
+[
+  {
+    "id": "C11T1",
+    "book": "C11",
+    "pdfPage": 32,
+    "bookPage": 32,
+    "part1": {
+      "topic": "Food and cooking",
+      "questions": [
+        "What sorts of food do you like eating most? [Why?]",
+        "Who normally does the cooking in your home? [Why/Why not?]",
+        "Do you watch cookery programmes on TV? [Why/Why not?]",
+        "In general, do you prefer eating out or eating at home? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a house/apartment that someone you know lives in.",
+      "bullets": [
+        "whose house/apartment this is",
+        "where the house/apartment is",
+        "what it looks like inside",
+        "and explain what you like or dislike about this person's house/apartment."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Different types of home",
+        "questions": [
+          "What kinds of home are most popular in your country? Why is this?",
+          "What do you think are the advantages of living in a house rather than an apartment?",
+          "Do you think that everyone would like to live in a larger home? Why is that?"
+        ]
+      },
+      {
+        "topic": "Finding a place to live",
+        "questions": [
+          "How easy is it to find a place to live in your country?",
+          "Do you think it's better to rent or to buy a place to live in? Why?",
+          "Do you agree that there is a right age for young adults to stop living with their parents? Why is that?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C11T2",
+    "book": "C11",
+    "pdfPage": 56,
+    "bookPage": 56,
+    "part1": {
+      "topic": "Friends",
+      "questions": [
+        "How often do you go out with friends? [Why/Why not?]",
+        "Tell me about your best friend at school.",
+        "How friendly are you with your neighbours? [Why/Why not?]",
+        "Which is more important to you, friends or family? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a writer you would like to meet.",
+      "bullets": [
+        "who the writer is",
+        "what you know about this writer already",
+        "what you would like to find out about him/her",
+        "and explain why you would like to meet this writer."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Reading and children",
+        "questions": [
+          "What kinds of book are most popular with children in your country? Why do you think that is?",
+          "Why do you think some children do not read books very often?",
+          "How do you think children can be encouraged to read more?"
+        ]
+      },
+      {
+        "topic": "Reading for different purposes",
+        "questions": [
+          "Are there any occasions when reading at speed is a useful skill to have? What are they?",
+          "Are there any jobs where people need to read a lot? What are they?",
+          "Do you think that reading novels is more interesting than reading factual books? Why is that?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C11T3",
+    "book": "C11",
+    "pdfPage": 79,
+    "bookPage": 79,
+    "part1": {
+      "topic": "Photographs",
+      "questions": [
+        "What type of photos do you like taking? [Why/Why not?]",
+        "What do you do with photos you take? [Why/Why not?]",
+        "When you visit other places, do you take photos or buy postcards? [Why/Why not?]",
+        "Do you like people taking photos of you? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a day when you thought the weather was perfect.",
+      "bullets": [
+        "where you were on this day",
+        "what the weather was like on this day",
+        "what you did during the day",
+        "and explain why you thought the weather was perfect on this day."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Types of weather",
+        "questions": [
+          "What types of weather do people in your country dislike most? Why is that?",
+          "What jobs can be affected by different weather conditions? Why?",
+          "Are there any important festivals in your country that celebrate a season or type of weather?"
+        ]
+      },
+      {
+        "topic": "Weather forecasts",
+        "questions": [
+          "How important do you think it is for everyone to check what the next day's weather will be? Why?",
+          "What is the best way to get accurate information about the weather?",
+          "How easy or difficult is it to predict the weather in your country? Why is that?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C11T4",
+    "book": "C11",
+    "pdfPage": 102,
+    "bookPage": 102,
+    "part1": {
+      "topic": "Names",
+      "questions": [
+        "How did your parents choose your name(s)?",
+        "Does your name have any special meaning?",
+        "Is your name common or unusual in your country?",
+        "If you could change your name, would you? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a TV documentary you watched that was particularly interesting.",
+      "bullets": [
+        "what the documentary was about",
+        "why you decided to watch it",
+        "what you learnt during the documentary",
+        "and explain why the TV documentary was particularly interesting."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Different types of TV programmes",
+        "questions": [
+          "What are the most popular kinds of TV programmes in your country? Why is this?",
+          "Do you think there are too many game shows on TV nowadays? Why?",
+          "Do you think TV is the main way for people to get the news in your country? What other ways are there?"
+        ]
+      },
+      {
+        "topic": "TV advertising",
+        "questions": [
+          "What types of products are advertised most often on TV?",
+          "Do you think that people pay attention to adverts on TV? Why do you think that is?",
+          "How important are regulations on TV advertising?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C12T1",
+    "book": "C12",
+    "pdfPage": 29,
+    "bookPage": 29,
+    "part1": {
+      "topic": "Health",
+      "questions": [
+        "Is it important to you to eat healthy food? [Why?/Why not?]",
+        "If you catch a cold, what do you do to help you feel better? [Why?]",
+        "Do you pay attention to public information about health? [Why?/Why not?]",
+        "What could you do to have a healthier lifestyle?"
+      ]
+    },
+    "part2": {
+      "title": "Describe an occasion when you had to wait a long time for someone or something to arrive.",
+      "bullets": [
+        "who or what you were waiting for",
+        "how long you had to wait",
+        "why you had to wait a long time",
+        "and explain how you felt about waiting a long time."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Arriving early",
+        "questions": [
+          "In what kinds of situations should people always arrive early?",
+          "How important it is to arrive early in your country?",
+          "How can modern technology help people to arrive early?"
+        ]
+      },
+      {
+        "topic": "Being patient",
+        "questions": [
+          "What kinds of jobs require the most patience?",
+          "Is it always better to be patient in work (or studies)?",
+          "Do you agree or disagree that the older people are, the more patient they are?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C12T2",
+    "book": "C12",
+    "pdfPage": 52,
+    "bookPage": 52,
+    "part1": {
+      "topic": "Songs and singing",
+      "questions": [
+        "Did you enjoy singing when you were younger? [Why?/Why not?]",
+        "How often do you sing now? [Why?]",
+        "Do you have a favourite song you like listening to? [Why?/Why not?]",
+        "How important is singing in your culture? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a film/movie actor from your country who is very popular.",
+      "bullets": [
+        "who this actor is",
+        "what kinds of films/movies he/she acts in",
+        "what you know about this actor's life",
+        "and explain why this actor is so popular."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Watching films/movies",
+        "questions": [
+          "What are the most popular types of films in your country?",
+          "What is the difference between watching a film in the cinema and watching a film at home?",
+          "Do you think cinemas will close in the future?"
+        ]
+      },
+      {
+        "topic": "Theatre",
+        "questions": [
+          "How important is the theatre in your country's history?",
+          "How strong a tradition is it today in your country to go to the theatre?",
+          "Do you think the theatre should be run as a business or as a public service?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C12T3",
+    "book": "C12",
+    "pdfPage": 73,
+    "bookPage": 73,
+    "part1": {
+      "topic": "Clothes",
+      "questions": [
+        "Where do you buy most of your clothes? [Why?]",
+        "How often do you buy new clothes for yourself? [Why?]",
+        "How do you decide which clothes to buy? [Why?]",
+        "Have the kinds of clothes you like changed in recent years? [Why?/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe an interesting discussion you had about how you spend your money.",
+      "bullets": [
+        "who you had the discussion with",
+        "why you discussed this topic",
+        "what the result of the discussion was",
+        "and explain why this discussion was interesting for you."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Money and young people",
+        "questions": [
+          "Why do some parents give their children money to spend each week?",
+          "Do you agree that schools should teach children how to manage money?",
+          "Do you think it is a good idea for students to earn money while studying?"
+        ]
+      },
+      {
+        "topic": "Money and society",
+        "questions": [
+          "Do you think it is true that in today's society money cannot buy happiness?",
+          "What disadvantages are there in a society where the gap between rich and poor is very large?",
+          "Do you think richer countries have a responsibility to help poorer countries?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C12T4",
+    "book": "C12",
+    "pdfPage": 94,
+    "bookPage": 94,
+    "part1": {
+      "topic": "Art",
+      "questions": [
+        "Did you enjoy doing art lessons when you were a child? [Why?/Why not?]",
+        "Do you ever draw or paint pictures now? [Why?/Why not?]",
+        "When was the last time you went to an art gallery or exhibition? [Why?]",
+        "What kind of pictures do you like having in your home? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a time when you visited a friend or family member at their workplace.",
+      "bullets": [
+        "who you visited",
+        "where this person worked",
+        "why you visited this person's workplace",
+        "and explain how you felt about visiting this person's workplace."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Different kinds of workplaces",
+        "questions": [
+          "What things make an office comfortable to work in?",
+          "Why do some people prefer to work outdoors?",
+          "Do you agree that the building people work in is more important than the colleagues they work with?"
+        ]
+      },
+      {
+        "topic": "The importance of work",
+        "questions": [
+          "What would life be like if people didn't have to work?",
+          "Are all jobs of equal importance?",
+          "Why do some people become workaholics?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C13T1",
+    "book": "C13",
+    "pdfPage": 32,
+    "bookPage": 31,
+    "part1": {
+      "topic": "Television programmes",
+      "questions": [
+        "Where do you usually watch TV programmes/shows? [Why?/Why not?]",
+        "What's your favourite TV programme/show? [Why?]",
+        "Are there any programmes/shows you don't like watching? [Why?/Why not?]",
+        "Do you think you will watch more TV or fewer TV programmes/shows in the future? [Why?/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe someone you know who has started a business.",
+      "bullets": [
+        "who this person is",
+        "what work this person does",
+        "why this person decided to start a business",
+        "and explain whether you would like to do the same kind of work as this person."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Choosing work",
+        "questions": [
+          "What kinds of jobs do young people not want to do in your country?",
+          "Who is best at advising young people about choosing a job: teachers or parents?",
+          "Is money always the most important thing when choosing a job?"
+        ]
+      },
+      {
+        "topic": "Work-Life balance",
+        "questions": [
+          "Do you agree that many people nowadays are under pressure to work longer hours and take less holiday?",
+          "What is the impact on society of people having a poor work-life balance?",
+          "Could you recommend some effective strategies for governments and employers to ensure people have a good work-life balance?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C13T2",
+    "book": "C13",
+    "pdfPage": 54,
+    "bookPage": 53,
+    "part1": {
+      "topic": "Age",
+      "questions": [
+        "Are you happy to be the age you are now? [Why/Why not?]",
+        "When you were a child, did you think a lot about your future? [Why/Why not?]",
+        "Do you think you have changed as you have got older? [Why/Why not?]",
+        "What will be different about your life in the future? [Why?/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a time when you started using a new technological device (e.g. a new computer or phone).",
+      "bullets": [
+        "what device you started using",
+        "why you started using this device",
+        "how easy or difficult it was to use",
+        "and explain how helpful this device was to you."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Technology and education",
+        "questions": [
+          "What is the best age for children to start computer lessons?",
+          "Do you think that schools should use more technology to help children learn?",
+          "Do you agree or disagree that computers will replace teachers one day?"
+        ]
+      },
+      {
+        "topic": "Technology and society",
+        "questions": [
+          "How much has technology improved how we communicate with each other?",
+          "Do you agree that there are still many more major technological innovations to be made?",
+          "Could you suggest some reasons why some people are deciding to reduce their use of technology?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C13T3",
+    "book": "C13",
+    "pdfPage": 76,
+    "bookPage": 75,
+    "part1": {
+      "topic": "Money",
+      "questions": [
+        "When you go shopping, do you prefer to pay for things in cash or by card? [Why?]",
+        "Do you ever save money to buy special things? [Why/Why not?]",
+        "Would you ever take a job which had low pay? [Why/Why not?]",
+        "Would winning a lot of money make a big difference to your life? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe an interesting discussion you had as part of your work or studies.",
+      "bullets": [
+        "what the subject of the discussion was",
+        "who you discussed the subject with",
+        "what opinions were expressed",
+        "and explain why you found the discussion interesting."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Discussing problems with others",
+        "questions": [
+          "Why is it good to discuss problems with other people?",
+          "Do you think that it's better to talk to friends and not family about problems?",
+          "Is it always a good idea to tell lots of people about a problem?"
+        ]
+      },
+      {
+        "topic": "Communication skills at work",
+        "questions": [
+          "Which communication skills are most important when taking part in meetings with colleagues?",
+          "What are the possible effects of poor written communication skills at work?",
+          "What do you think will be the future impact of technology on communication in the workplace?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C13T4",
+    "book": "C13",
+    "pdfPage": 97,
+    "bookPage": 96,
+    "part1": {
+      "topic": "Animals",
+      "questions": [
+        "Are there many animals or birds where you live? [Why/Why not?]",
+        "How often do you watch programmes or read articles about wild animals? [Why?]",
+        "Have you ever been to a zoo or a wildlife park? [Why/Why not?]",
+        "Would you like to have a job working with animals? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a website you use that helps you a lot in your work or studies.",
+      "bullets": [
+        "what the website is",
+        "how often you use the website",
+        "what information the website gives you",
+        "and explain how your work or studies would change if this website didn't exist."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "The internet",
+        "questions": [
+          "Why do some people find the internet addictive?",
+          "What would the world be like without the internet?",
+          "Do you think that the way people use the internet may change in the future?"
+        ]
+      },
+      {
+        "topic": "Social media websites",
+        "questions": [
+          "What are the ways that social media can be used for positive purposes?",
+          "Why do some individuals post highly negative comments about other people on social media?",
+          "Do you think that companies' main form of advertising will be via social media in the future?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C15T1",
+    "book": "C15",
+    "pdfPage": 32,
+    "bookPage": 30,
+    "part1": {
+      "topic": "Email",
+      "questions": [
+        "What kinds of emails do you receive about your work or studies?",
+        "Do you prefer to email, phone or text your friends? [Why?]",
+        "Do you reply to emails and messages as soon as you receive them? [Why/Why not?]",
+        "Are you happy to receive emails that are advertising things? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a hotel that you know.",
+      "bullets": [
+        "where this hotel is",
+        "what this hotel looks like",
+        "what facilities this hotel has",
+        "and explain whether you think this is a nice hotel to stay in."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Staying in hotels",
+        "questions": [
+          "What things are important when people are choosing a hotel?",
+          "Why do some people not like staying in hotels?",
+          "Do you think staying in a luxury hotel is a waste of money?"
+        ]
+      },
+      {
+        "topic": "Working in a hotel",
+        "questions": [
+          "Do you think hotel work is a good career for life?",
+          "How does working in a big hotel compare with working in a small hotel?",
+          "What skills are needed to be a successful hotel manager?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C15T2",
+    "book": "C15",
+    "pdfPage": 53,
+    "bookPage": 51,
+    "part1": {
+      "topic": "Languages",
+      "questions": [
+        "How many languages can you speak? [Why/Why not?]",
+        "How useful will English be to you in your future? [Why/Why not?]",
+        "What do you remember about learning languages at school? [Why/Why not?]",
+        "What do you think would be the hardest language for you to learn? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a website that you bought something from.",
+      "bullets": [
+        "what the website is",
+        "what you bought from this website",
+        "how satisfied you were with what you bought",
+        "and explain what you liked or disliked about using this website."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Shopping online",
+        "questions": [
+          "What kinds of things do people in your country often buy from online shops?",
+          "Why do you think online shopping has become so popular nowadays?",
+          "What are some possible disadvantages of buying things from online shops?"
+        ]
+      },
+      {
+        "topic": "The culture of consumerism",
+        "questions": [
+          "Why do many people today keep buying things which they do not need?",
+          "Do you believe the benefits of a consumer society outweigh the disadvantages?",
+          "How possible is it to avoid the culture of consumerism?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C15T3",
+    "book": "C15",
+    "pdfPage": 75,
+    "bookPage": 73,
+    "part1": {
+      "topic": "Swimming",
+      "questions": [
+        "Did you learn to swim when you were a child? [Why/Why not?]",
+        "How often do you go swimming now? [Why/Why not?]",
+        "What places are there for swimming where you live? [Why?]",
+        "Do you think it would be more enjoyable to go swimming outdoors or at an indoor pool? [Why?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe a famous business person that you know about.",
+      "bullets": [
+        "who this person is",
+        "what kind of business this person is involved in",
+        "what you know about this business person",
+        "and explain what you think of this business person."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Famous people today",
+        "questions": [
+          "What kinds of people are most famous in your country today?",
+          "Why are there so many stories about famous people in the news?",
+          "Do you agree or disagree that many young people today want to be famous?"
+        ]
+      },
+      {
+        "topic": "Advantages of being famous",
+        "questions": [
+          "Do you think it is easy for famous people to earn a lot of money?",
+          "Why might famous people enjoy having fans?",
+          "In what ways could famous people use their influence to do good things in the world?"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "C15T4",
+    "book": "C15",
+    "pdfPage": 97,
+    "bookPage": 95,
+    "part1": {
+      "topic": "Jewellery",
+      "questions": [
+        "How often do you wear jewellery? [Why/Why not?]",
+        "What type of jewellery do you like best? [Why/Why not?]",
+        "When do people like to give jewellery in your country? [Why?]",
+        "Have you ever given jewellery to someone as a gift? [Why/Why not?]"
+      ]
+    },
+    "part2": {
+      "title": "Describe an interesting TV programme you watched about a science topic.",
+      "bullets": [
+        "what science topic this TV programme was about",
+        "when you saw this TV programme",
+        "what you learnt from this TV programme about a science topic",
+        "and explain why you found this TV programme interesting."
+      ]
+    },
+    "part3": [
+      {
+        "topic": "Science and the public",
+        "questions": [
+          "How interested are most people in your country in science?",
+          "Why do you think children today might be better at science than their parents?",
+          "How do you suggest the public can learn more about scientific developments?"
+        ]
+      },
+      {
+        "topic": "Scientific discoveries",
+        "questions": [
+          "What do you think are the most important scientific discoveries in the last 100 years?",
+          "Do you agree or disagree that there are no more major scientific discoveries left to make?",
+          "Who should pay for scientific research - governments or private companies?"
+        ]
+      }
+    ]
+  }
+]
