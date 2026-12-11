@@ -294,7 +294,7 @@
     const m = model || getModel();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
     const generationConfig = { temperature, responseMimeType: 'application/json' };
-    if (m.startsWith('gemini-2.5')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    if (m.startsWith('gemini-2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
     const body = { contents: [{ role: 'user', parts }], generationConfig };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
 
@@ -354,7 +354,7 @@
     } else {
       lines.push(`【Part ${item.part}】题目：${item.question}`);
     }
-    if (followUp) lines.push('这一条是考生对你上一句追问的回答。');
+    if (item.stage === 'followup') lines.push('这一条是考生对你上一句追问的回答。');
     lines.push(
       '请听完这段录音后返回：',
       '{',
