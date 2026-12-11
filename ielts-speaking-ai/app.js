@@ -46,6 +46,8 @@
     showQ: false,
     pendingFollowUp: null,
     mockBands: null,
+    mockSummary: '',
+    mockTopFixes: [],
     warmupPoints: [],
   };
 
@@ -82,8 +84,12 @@
   };
 
   /* ---------------- Key 与模型 ---------------- */
-  const getKey = () => sessionStorage.getItem(KEY_SESSION) || localStorage.getItem(KEY_LOCAL) || '';
-  const getModel = () => localStorage.getItem(MODEL_STORAGE) || DEFAULT_MODEL;
+  // 隐私模式 / 禁用存储的 WebView 里 getItem 会抛 SecurityError，不能让它把整页带崩
+  function safeGet(fn, fallback = '') {
+    try { return fn() || fallback; } catch (e) { return fallback; }
+  }
+  const getKey = () => safeGet(() => sessionStorage.getItem(KEY_SESSION)) || safeGet(() => localStorage.getItem(KEY_LOCAL)) || '';
+  const getModel = () => safeGet(() => localStorage.getItem(MODEL_STORAGE)) || DEFAULT_MODEL;
 
   function refreshStatus() {
     const key = getKey();
@@ -171,11 +177,17 @@
       if (rec) throw new Error('上一次录音还没结束');
       const stream = await ensureStream();
       const mime = pickMime();
+      // 语音 48kbps 足够，Full Mock 8 段音频能少一个数量级的体积；
+      // 个别浏览器不认这个参数会抛错，逐级降级。
       let recorder;
       try {
-        recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        recorder = new MediaRecorder(stream, Object.assign({ audioBitsPerSecond: 48000 }, mime ? { mimeType: mime } : {}));
       } catch (e) {
-        throw new Error('当前浏览器不支持录音格式，请换 Safari 或 Chrome。');
+        try {
+          recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        } catch (e2) {
+          throw new Error('当前浏览器不支持录音格式，请换 Safari 或 Chrome。');
+        }
       }
       const chunks = [];
       const startAt = Date.now();
@@ -379,7 +391,11 @@
     } else {
       lines.push(`【Part ${item.part}】题目：${item.question}`);
     }
-    if (item.stage === 'followup') lines.push('这一条是考生对你上一句追问的回答。');
+    if (item.stage === 'followup') {
+      lines.push(item.parentQuestion
+        ? `上一题你问的是：${item.parentQuestion}；考生答完你追问了：${item.question}。这一条是对追问的回答。`
+        : '这一条是考生对你上一句追问的回答。');
+    }
     lines.push(
       '请听完这段录音后返回：',
       '{',
@@ -660,6 +676,8 @@
     state.mockSummary = '';
     state.mockTopFixes = [];
     showView('practice');
+    // iOS 上把 getUserMedia 提前到点击手势里，避免模考连录时才开始要权限
+    ensureStream().catch(() => {});
     enterItem();
   }
 
@@ -669,19 +687,13 @@
     window.scrollTo(0, 0);
   }
 
-  function leftHome() {
-    if (isRecording()) requestStop();
-    clearTimers();
-    if (state.prepTimer) { clearInterval(state.prepTimer); state.prepTimer = null; }
-    stopSpeak();
-    stopMic();
-  }
-
   function speechText(item) {
+    // 题干里的 [Why?] 是提示，不是要念的括号；去掉方括号，TTS 才会自然地说 "Why?"
+    const spoken = s => String(s || '').replace(/[[\]]/g, '');
     if (item.part === 2 && item.bullets && item.bullets.length) {
-      return `${item.question} You should say: ${item.bullets.join(' ')}`;
+      return `${spoken(item.question)} You should say: ${item.bullets.map(spoken).join(' ')}`;
     }
-    return item.question;
+    return spoken(item.question);
   }
 
   function metaFor(item) {
@@ -789,6 +801,7 @@
     state.firstExposed = null;
     state.lastTake = null;
     state.errTake = null;
+    state.feedback = null;
     state.attempt = 0;
 
     const item = state.session.items[state.idx];
@@ -809,6 +822,7 @@
     }
     if (state.session.mode === 'mock') {
       setPhase('busy');
+      $('record-label').textContent = '听题…';
       speak(speechText(item)).then(() => after(700, () => beginAnswer(item)));
       return;
     }
@@ -872,6 +886,7 @@
     $('prep-box').hidden = true;
     if (state.session.mode === 'mock') $('record-area').hidden = false;
     hideFeedback();
+    state.feedback = null;
     resetTimer();
     setPhase('recording');
     const takePromise = recordOnce({ onTick: sec => paintTimer(sec, item), maxSec: limitFor(item) });
@@ -914,6 +929,9 @@
   }
 
   function showDiagError(item, take, err) {
+    // 这一遍没拿到有效诊断，清掉上一题/上一遍的 feedback，
+    // 否则点「先跳过」会把旧题的内容写进这一题的战报。
+    state.feedback = null;
     state.errTake = take;
     const box = $('feedback');
     box.hidden = false;
@@ -927,7 +945,8 @@
     $('fb-natural').hidden = true;
     $('fb-note').innerHTML = '';
     $('fb-transcript').textContent = '';
-    $('fb-fix').parentElement.querySelector('.transcript').hidden = true;    const actions = document.querySelector('.fb-actions');
+    $('fb-fix').parentElement.querySelector('.transcript').hidden = true;
+    const actions = document.querySelector('.fb-actions');
     actions.querySelectorAll('#btn-rediag').forEach(n => n.remove());
     const redo = document.createElement('button');
     redo.id = 'btn-rediag';
@@ -982,6 +1001,8 @@
     }
 
     const natural = $('fb-natural');
+    const naturalLabel = natural.querySelector('.eyebrow');
+    if (naturalLabel) naturalLabel.textContent = item.part === 2 ? '🟢 自然串联句' : '🟢 6.5 地道替换';
     if (fb.natural65) {
       natural.hidden = false;
       $('fb-natural-text').textContent = fb.natural65;
@@ -1012,14 +1033,15 @@
       : { retry: '重说一遍过关', next: '过关，下一题' };
 
     const canRetry = state.attempt < 3;
+    const capped = !canRetry && fb.fixes.length > 0;
     $('btn-retry').hidden = !(fb.fixes.length && canRetry);
     $('btn-retry').textContent = labels.retry;
     $('btn-next').hidden = fb.fixes.length > 0 && canRetry;
-    $('btn-next').textContent = labels.next;
-    $('btn-skip').hidden = !fb.fixes.length;
+    $('btn-next').textContent = capped ? '仍然没改对，先继续' : labels.next;
+    $('btn-skip').hidden = !fb.fixes.length || capped;
 
     state.pendingFollowUp = fb.followUp
-      ? { part: 3, qIndex: item.qIndex, question: fb.followUp, stage: 'followup', topic: item.topic }
+      ? { part: 3, qIndex: item.qIndex, question: fb.followUp, parentQuestion: item.question, stage: 'followup', topic: item.topic }
       : null;
 
     state.phase = 'feedback';
@@ -1116,7 +1138,7 @@
       if (f.evidence && f.fix) pairs.push(`${f.evidence} -> ${f.fix}`);
     }));
     const chunks = uniq(results.map(r => r.natural65));
-    return { counts, avg, fillers, total, pairs: uniq(pairs), chunks, answered: answered.length };
+    return { counts, avg, fillers, total, pairs: uniq(pairs), chunks, answered: answered.length, count: results.length };
   }
 
   function buildReport(st) {
@@ -1125,8 +1147,8 @@
     const totalText = st.total >= 60 ? `${Math.floor(st.total / 60)} 分 ${st.total % 60} 秒` : `${st.total} 秒`;
     const l1 = `- 日期与题号：${todayStr()} | ${s.setLabel}`;
     const l2 = s.mode === 'mock'
-      ? `- 模式与用时：${modeName} | ${st.answered} 问共 ${totalText}（卡顿 ${st.fillers} 次）`
-      : `- 模式与用时：${modeName} | ${st.answered} 问均长 ${st.avg}s（卡顿 ${st.fillers} 次）`;
+      ? `- 模式与用时：${modeName} | ${st.count} 问共 ${totalText}（卡顿 ${st.fillers} 次）`
+      : `- 模式与用时：${modeName} | ${st.count} 问均长 ${st.avg}s（卡顿 ${st.fillers} 次）`;
     const l3 = `- 硬伤计数：S1时态=${st.counts.S1}, S2语法搭配=${st.counts.S2}, S3控时切题=${st.counts.S3}, S4发音=${st.counts.S4}`;
     const l4 = `- 暴露旧错/待盯：${st.pairs.slice(0, 3).join('；') || '无（本轮没暴露够格的硬伤）'}`;
     const l5 = `- 新收词块/素材：${st.chunks.slice(0, 2).join('；') || '无（本轮没有新的替换句）'}`;
@@ -1180,7 +1202,7 @@
       mode: s.mode,
       report,
       avg: st.avg,
-      count: st.answered,
+      count: st.count,
       counts: st.counts,
     });
     store.set(HIST_KEY, list.slice(0, MAX_HISTORY));
@@ -1215,7 +1237,7 @@
     const s = state.session;
     $('sum-title').textContent = s.setLabel;
     const chips = [
-      `<dl class="stat"><dt>题数</dt><dd>${st.answered} 问</dd></dl>`,
+      `<dl class="stat"><dt>题数</dt><dd>${st.count} 问</dd></dl>`,
       `<dl class="stat"><dt>${s.mode === 'mock' ? '总时长' : '均长'}</dt><dd>${s.mode === 'mock' ? (st.total >= 60 ? Math.round(st.total / 60) + ' 分钟' : st.total + ' 秒') : st.avg + ' 秒'}</dd></dl>`,
       `<dl class="stat"><dt>卡顿</dt><dd>${st.fillers} 次</dd></dl>`,
       `<dl class="stat"><dt>硬伤</dt><dd>S1 ${st.counts.S1} · S2 ${st.counts.S2} · S3 ${st.counts.S3} · S4 ${st.counts.S4}</dd></dl>`,
@@ -1273,6 +1295,9 @@
   function renderWarmup() {
     const points = state.warmupPoints || [];
     const list = $('warmup-list');
+    const input = $('warm-input');
+    // 手动编辑框始终和当前 2 条对齐，避免「看起来是空的，一保存就覆盖掉」
+    if (input && document.activeElement !== input) input.value = points.map(p => p.text).join('\n');
     if (!points.length) {
       list.innerHTML = '<li class="sub">本机还没有旧错记录：练完一轮会自动写入 2 条；也可以手动粘贴。</li>';
       $('btn-warmup-record').disabled = true;
@@ -1341,7 +1366,7 @@
 
   function openSettings() {
     $('input-key').value = getKey();
-    $('chk-remember').checked = !!localStorage.getItem(KEY_LOCAL);
+    $('chk-remember').checked = !!safeGet(() => localStorage.getItem(KEY_LOCAL));
     syncModelSelect();
     $('settings-note').textContent = '';
     openSheet('sheet-settings');
@@ -1379,7 +1404,7 @@
       <p class="group-title">录音回听（最近 20 条）</p>
       <div id="audio-list"><p class="sub">读取中…</p></div>`;
 
-    listAudio(8).then(items => {
+    listAudio(MAX_AUDIO).then(items => {
       audioUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
       audioUrls = [];
       const box = $('audio-list');
@@ -1403,7 +1428,7 @@
       const data = await res.json();
       if (!Array.isArray(data) || !data.length) throw new Error('题库为空');
       state.sets = data;
-      const lastId = localStorage.getItem(SET_KEY) || '';
+      const lastId = safeGet(() => localStorage.getItem(SET_KEY));
       applySet(data.some(s => s.id === lastId) ? lastId : data[0].id);
       renderSetsSheet();
       renderHistory();
