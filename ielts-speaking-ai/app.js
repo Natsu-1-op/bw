@@ -19,6 +19,7 @@
   const HIST_KEY = 'ielts_speaking_v2_history';
   const WEAK_KEY = 'ielts_speaking_v2_weakpoints';
   const PRACTICED_KEY = 'ielts_speaking_v2_practiced';
+  const SET_KEY = 'ielts_speaking_v2_set';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
   const DEFAULT_MODEL = 'gemini-2.5-flash';
@@ -93,6 +94,7 @@
 
   /* ---------------- 语音 ---------------- */
   let voiceCache = [];
+  let audioUrls = [];
   function loadVoices() {
     if (!('speechSynthesis' in window)) return;
     voiceCache = window.speechSynthesis.getVoices() || [];
@@ -288,26 +290,26 @@
     throw new Error('模型返回的 JSON 解析失败，请重试一次。');
   }
 
-  async function callGemini({ parts, system = '', temperature = 0.25, timeoutMs = 90000, model = '' }) {
-    const key = getKey();
-    if (!key) throw new Error('请先在设置里填入 Gemini API Key。');
-    const m = model || getModel();
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+  function buildBody(parts, system, temperature, noThinking) {
     const generationConfig = { temperature, responseMimeType: 'application/json' };
-    if (m.startsWith('gemini-2.5-flash')) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    if (noThinking) generationConfig.thinkingConfig = { thinkingBudget: 0 };
     const body = { contents: [{ role: 'user', parts }], generationConfig };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
+    return body;
+  }
 
+  async function postOnce({ url, key, body, timeoutMs }) {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
-    let res;
     try {
-      res = await fetch(url, {
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify(body),
         signal: ac.signal,
       });
+      const data = await res.json().catch(() => ({}));
+      return { res, data };
     } catch (e) {
       throw new Error(e && e.name === 'AbortError'
         ? '请求超时：模型没回应，检查代理后重试。'
@@ -315,15 +317,38 @@
     } finally {
       clearTimeout(timer);
     }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
+  }
+
+  async function callGemini({ parts, system = '', temperature = 0.25, timeoutMs = 90000, model = '' }) {
+    const key = getKey();
+    if (!key) throw new Error('请先在设置里填入 Gemini API Key。');
+    const m = model || getModel();
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
+
+    // flash 系列默认关思考省时间；pro / flash-lite 不支持 thinkingBudget:0，
+    // 万一自定义模型也报 400，就自动去掉这个字段再试一次。
+    const preferNoThinking = m.startsWith('gemini-2.5-flash') && !m.includes('lite');
+    const plan = preferNoThinking ? [true, false] : [false];
+
+    let lastErr = null;
+    for (let i = 0; i < plan.length; i += 1) {
+      const noThinking = plan[i];
+      const { res, data } = await postOnce({
+        url, key, timeoutMs,
+        body: buildBody(parts, system, temperature, noThinking),
+      });
+      if (res.ok) {
+        const raw = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
+          .map(p => p.text || '').join('').trim();
+        if (!raw) throw new Error('模型没有返回内容，请重试。');
+        return parseJson(raw);
+      }
       const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
-      throw new Error(`模型调用失败（${res.status}）：${msg}`);
+      lastErr = new Error(`模型调用失败（${res.status}）：${msg}`);
+      const retryable = res.status === 400 && noThinking;
+      if (!retryable) throw lastErr;
     }
-    const raw = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
-      .map(p => p.text || '').join('').trim();
-    if (!raw) throw new Error('模型没有返回内容，请重试。');
-    return parseJson(raw);
+    throw lastErr;
   }
 
   /* ---------------- 提示词 ---------------- */
@@ -525,6 +550,7 @@
     const set = state.sets.find(s => s.id === id) || state.sets[0];
     if (!set) return;
     state.set = set;
+    store.string(SET_KEY, set.id);
     $('set-title').textContent = set.id;
     $('set-sub').textContent = `${set.part1.topic} · Part 2: ${set.part2.title}`;
     const done = practicedMap()[set.id] || {};
@@ -889,10 +915,13 @@
     state.errTake = take;
     const box = $('feedback');
     box.hidden = false;
+    const mimeHint = /（400）/.test(String(err.message || '')) && /mp4/i.test(take && take.mimeType || '')
+      ? '这像是 Safari 的 audio/mp4 没被接收，换 Chrome 或安卓浏览器录同一题试试。'
+      : '录音已经留着，可以直接重试，不用重说。';
     $('fb-fix').className = 'fb-fix';
     $('fb-fix').innerHTML = `<div class="fix-head"><span class="tag s3">诊断失败</span></div>
       <p class="fix-issue">${esc(err.message || '调用模型失败')}</p>
-      <p class="sub">录音已经留着，可以直接重试，不用重说。</p>`;
+      <p class="sub">${esc(mimeHint)}</p>`;
     $('fb-natural').hidden = true;
     $('fb-note').innerHTML = '';
     $('fb-transcript').textContent = '';
@@ -1271,7 +1300,6 @@
         + (!raw.passed && raw.safeSentence ? `<p class="en" style="margin-top:6px">${esc(raw.safeSentence)}</p>
             <button class="pill small" type="button" data-speak="${esc(raw.safeSentence)}">读一遍</button>` : '');
       $('warmup-note').textContent = raw.passed ? '过关，可以开练' : '照着上面再说一遍';
-      if (raw.passed) setTimeout(() => { if (result.className.includes('ok')) result.hidden = false; }, 0);
     } catch (err) {
       btn.dataset.recording = '0';
       btn.textContent = '开口纠正';
@@ -1331,11 +1359,14 @@
       <div id="audio-list"><p class="sub">读取中…</p></div>`;
 
     listAudio(8).then(items => {
+      audioUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch (e) {} });
+      audioUrls = [];
       const box = $('audio-list');
       if (!box) return;
       if (!items.length) { box.innerHTML = '<p class="sub">本机还没有录音。</p>'; return; }
       box.innerHTML = items.map(it => {
         const url = URL.createObjectURL(it.blob);
+        audioUrls.push(url);
         const d = new Date(it.createdAt || Date.now());
         return `<div class="audio-row"><span class="sub">${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</span>
           <audio controls preload="none" src="${url}"></audio></div>`;
@@ -1351,7 +1382,8 @@
       const data = await res.json();
       if (!Array.isArray(data) || !data.length) throw new Error('题库为空');
       state.sets = data;
-      applySet(data[0].id);
+      const lastId = localStorage.getItem(SET_KEY) || '';
+      applySet(data.some(s => s.id === lastId) ? lastId : data[0].id);
       renderSetsSheet();
       renderHistory();
     } catch (e) {
