@@ -252,7 +252,24 @@
     "draw on": "drɔː ɒn",
     "traverse": "trəˈvɜːs",
     "limb": "lɪm",
-    "initial": "ɪˈnɪʃəl"
+    "initial": "ɪˈnɪʃəl",
+    // Australia's Airborne Dentists
+    "disparate": "ˈdɪspərət",
+    "put up with": "pʊt ʌp wɪð",
+    // Biomimicry
+    "drift away from": "drɪft əˈweɪ frɒm",
+    "shatter": "ˈʃætə",
+    "spectre": "ˈspektə",
+    "guzzle": "ˈɡʌzəl",
+    "strike a problem": "straɪk ə ˈprɒbləm",
+    // Termite Mounds
+    "lattice": "ˈlætɪs",
+    "suffocate": "ˈsʌfəkeɪt",
+    "blistering": "ˈblɪstərɪŋ",
+    "outsource": "ˌaʊtˈsɔːs",
+    "pulp": "pʌlp",
+    "arid": "ˈærɪd",
+    "hostile": "ˈhɒstaɪl"
   };
 
   function fallback(term) {

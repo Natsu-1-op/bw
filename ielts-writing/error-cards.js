@@ -166,5 +166,77 @@ window.WritingErrorCards = [
     wrong: 'Although buying an apartment may cost a hugh amount of money, renting a house will take uncertain risks.',
     right: 'While buying an apartment may require a large financial commitment, tenants still have to face ongoing uncertainty.',
     note: '“租房”本身不能去 take risks，且 take risks 偏主动冒险；租客被动承受不稳定用 tenants face ongoing uncertainty，注意拼写 huge。'
+  },
+  {
+    id: '写作-纠错:e1-art-barriers',
+    book: '写作-纠错',
+    tag: 'E1 · 可数名词不裸奔',
+    wrong: 'I totally agree that music can strengthen the bond between people of different cultures and ages, as it is an art without barrier.',
+    right: 'I totally agree that music can strengthen the bond between people of different cultures and ages, as it is an art without barriers.',
+    note: '泛指“没有隔阂”用复数 barriers；可数名词单数不裸奔（an 修饰的是 art，barrier 该用复数）。'
+  },
+  {
+    id: '写作-纠错:e1-anyone-do-not',
+    book: '写作-纠错',
+    tag: 'E1 · 否定形式 + 词义',
+    wrong: 'Anyone donot need to realize what the composer means, and they can just feel relaxed when the music plays.',
+    right: 'People do not need to understand what the composer means, and they can simply feel relaxed when music plays.',
+    note: 'anyone 后接 does not，不能写 donot；句首泛指“人们”用 People do not 更自然；realize 指“意识到”，理解含义用 understand。'
+  },
+  {
+    id: '写作-纠错:e1-the-same-music',
+    book: '写作-纠错',
+    tag: 'E1 · 冠词 the + same',
+    wrong: 'This, in turn, can combine different people by same music they like.',
+    right: 'This, in turn, can bring different people together through the same music they love.',
+    note: 'same 前固定加 the（the same music）；“让……联结”用 bring ... together，combine 偏物理混合。'
+  },
+  {
+    id: '写作-纠错:e3-although-but',
+    book: '写作-纠错',
+    tag: 'E3 · 连词不连用',
+    wrong: 'Although it is possible for children to solve most difficulties by working hard, but some problems may still exceed their ability.',
+    right: 'Although it is possible for children to solve most difficulties by working hard, some problems may still exceed their ability.',
+    note: 'Although 与 but 不能同句连用，从句本身已表转折，去掉 but 即可。'
+  },
+  {
+    id: '写作-纠错:e2-most-of-difficulties',
+    book: '写作-纠错',
+    tag: 'E2 · 限定词搭配',
+    wrong: 'Although hard work can help children overcome most of difficulties, some unrealistic goals lie beyond their current ability.',
+    right: 'Although hard work can help children overcome most difficulties, some unrealistic goals lie beyond their current ability.',
+    note: '泛指“大多数困难”直接 most difficulties，不加 of；只有 most of the + 限定范围时才用 of。'
+  },
+  {
+    id: '写作-纠错:e3-situation-where',
+    book: '写作-纠错',
+    tag: 'E3 · 关系词 where',
+    wrong: 'This, in turn, can lead to a situation that children prefer to escape when they face difficulties.',
+    right: 'This, in turn, can lead to a situation where children prefer to escape when they face difficulties.',
+    note: '先行词 situation 表“处境”，从句成分已完整时用关系副词 where 引出，不用 that。'
+  },
+  {
+    id: '写作-纠错:e3-relative-clause-it',
+    book: '写作-纠错',
+    tag: 'E3 · 定语从句不重复宾语',
+    wrong: 'They may give up easily even when facing problems they can slove it before.',
+    right: 'They may give up easily even when facing problems they could solve before.',
+    note: '定语从句中 problems 已作 solve 的宾语，不能再加 it；拼写是 solve（不是 slove），与现在事实相反用 could。'
+  },
+  {
+    id: '写作-纠错:e2-expose-to-employees',
+    book: '写作-纠错',
+    tag: 'E2 · 语态与搭配',
+    wrong: 'Although being self-employed may give employees a sense of controlling their own money, it may have a harder situation where many financial problems may expose to employees.',
+    right: 'Although being self-employed may give people a sense of greater control over their money, they may face many financial problems.',
+    note: 'expose 是及物动词必须带宾语，且“人遇到问题”用 face 主动表达；self-employed 已指人，不必再说 employees。'
+  },
+  {
+    id: '写作-纠错:e3-anything-cannot',
+    book: '写作-纠错',
+    tag: 'E3 · 全称否定',
+    wrong: 'Anything cannot disturb the running of a machine, as it can do well in a fixed system.',
+    right: 'Nothing can distract a machine, as it simply follows a set program.',
+    note: '句首表全称否定用 Nothing can，不用 Anything cannot；disturb 指打扰，distract 指使分心，写机器不受干扰用后者。'
   }
 ];

@@ -105,16 +105,32 @@ function showCourses() {
   else if (!opening) courseStatus('');
 }
 
+function safeGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 隐私模式或存储被禁用时，记住上次课程失败不影响播放。
+  }
+}
+
 async function library(day) {
   keys = await read('getAllKeys');
-  const recent = Number(day || localStorage.getItem('speaking-day'));
+  const recent = Number(day || safeGet('speaking-day'));
   activeDay = hasLocalCourse(recent) ? recent : keys[0]?.[0] || 0;
   showCourses();
   if (activeDay) await lesson();
 }
 
 async function lesson() {
-  localStorage.setItem('speaking-day', activeDay);
+  safeSet('speaking-day', activeDay);
   const names = keys.filter(key => key[0] === activeDay).map(key => key[1]);
   const tracks = names.filter(name => /\.mp3$/i.test(name));
   options(el('tracks'), tracks.map(name => [name, name.replace(/^day\s*\d+\s*/i, '').replace(/[（）()]/g, '').replace(/\.mp3$/i, '')]));

@@ -47,7 +47,7 @@ python3 tools/sync_from_memory.py "/path/to/reading memory/reading" --publish
 
 复用 tutoring-booking 的 `natsu-ielts-study` 项目。Web配置可公开，未使用服务端凭据。
 
-`firebase/ielts-reading.rules.json` **只是新增节点片段，不是完整数据库规则**。在Firebase控制台将其 `ieltsReading` 字段加入现有 `rules`，保留全部原有节点（包括其他项目新增的节点）。不要用这个文件覆盖整套规则，也不要直接部署 tutoring-booking 尚未提交的本地规则。
+完整数据库规则（含 `rules` 根、`catalog` 与跨项目节点）保存在私人记忆库 `firebase/database.rules.json`，本仓库不再保存规则副本以免与线上不一致。修改规则时改私人库那份，再从 Firebase 控制台部署。
 
 按用户要求，`ieltsReading/v2` 和 `ieltsReading/catalog` 允许免登录读写；词库任何知道数据库地址的人均可读写，其余节点的权限保持原状。不存预约、财务等业务数据。
 
