@@ -142,7 +142,7 @@
 
   function pickMime() {
     if (typeof MediaRecorder === 'undefined') return '';
-    const list = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/aac'];
+    const list = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/aac'];
     if (typeof MediaRecorder.isTypeSupported !== 'function') return '';
     return list.find(t => MediaRecorder.isTypeSupported(t)) || '';
   }
@@ -657,6 +657,8 @@
     state.idx = 0;
     state.results = [];
     state.mockBands = null;
+    state.mockSummary = '';
+    state.mockTopFixes = [];
     showView('practice');
     enterItem();
   }
@@ -1214,7 +1216,7 @@
     $('sum-title').textContent = s.setLabel;
     const chips = [
       `<dl class="stat"><dt>题数</dt><dd>${st.answered} 问</dd></dl>`,
-      `<dl class="stat"><dt>${s.mode === 'mock' ? '总时长' : '均长'}</dt><dd>${s.mode === 'mock' ? Math.round(st.total / 60) + ' 分钟' : st.avg + ' 秒'}</dd></dl>`,
+      `<dl class="stat"><dt>${s.mode === 'mock' ? '总时长' : '均长'}</dt><dd>${s.mode === 'mock' ? (st.total >= 60 ? Math.round(st.total / 60) + ' 分钟' : st.total + ' 秒') : st.avg + ' 秒'}</dd></dl>`,
       `<dl class="stat"><dt>卡顿</dt><dd>${st.fillers} 次</dd></dl>`,
       `<dl class="stat"><dt>硬伤</dt><dd>S1 ${st.counts.S1} · S2 ${st.counts.S2} · S3 ${st.counts.S3} · S4 ${st.counts.S4}</dd></dl>`,
     ];
@@ -1222,6 +1224,23 @@
       chips.push(`<dl class="stat" style="grid-column:1/-1"><dt>四维</dt><dd>FC ${esc(state.mockBands.FC)} · LR ${esc(state.mockBands.LR)} · GRA ${esc(state.mockBands.GRA)} · P ${esc(state.mockBands.P)}</dd></dl>`);
     }
     $('sum-stats').innerHTML = chips.join('');
+    const mockBox = $('sum-mock');
+    if (mockBox) {
+      const summary = s.mode === 'mock' ? String(state.mockSummary || '').trim() : '';
+      const fixes = s.mode === 'mock' && Array.isArray(state.mockTopFixes) ? state.mockTopFixes : [];
+      if (summary || fixes.length) {
+        mockBox.hidden = false;
+        $('sum-mock-text').textContent = summary || '（模型没给出总评文字）';
+        $('sum-topfixes').innerHTML = fixes.length
+          ? `<p class="eyebrow" style="margin:12px 0 6px">最要紧的 ${fixes.length} 处</p>
+             <ol class="topfix">${fixes.map(f => `<li>${esc(f)}</li>`).join('')}</ol>`
+          : '';
+      } else {
+        mockBox.hidden = true;
+        $('sum-mock-text').textContent = '';
+        $('sum-topfixes').innerHTML = '';
+      }
+    }
     $('report-text').textContent = report;
   }
 
@@ -1283,6 +1302,7 @@
         maxSec: 30,
         onTick: sec => { $('warmup-note').textContent = `录音中 ${Math.floor(sec)}s（30s 自动停）`; },
       });
+      stopMic();
       btn.dataset.recording = '0';
       btn.textContent = '开口纠正';
       const b64 = await blobToBase64(take.blob);
@@ -1301,6 +1321,7 @@
             <button class="pill small" type="button" data-speak="${esc(raw.safeSentence)}">读一遍</button>` : '');
       $('warmup-note').textContent = raw.passed ? '过关，可以开练' : '照着上面再说一遍';
     } catch (err) {
+      stopMic();
       btn.dataset.recording = '0';
       btn.textContent = '开口纠正';
       toast(err.message || '热身失败', 'error');

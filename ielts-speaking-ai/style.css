@@ -507,6 +507,11 @@ main { display: block; }
 .stat dt { font-size: 11px; color: var(--sub); }
 .stat dd { margin: 2px 0 0; font-size: 15px; font-weight: 600; }
 
+.sum-note { font-size: 14px; line-height: 1.65; color: var(--ink); margin: 0; overflow-wrap: anywhere; }
+.topfix { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.topfix li { margin-bottom: 6px; overflow-wrap: anywhere; }
+.topfix li::marker { color: #d9480f; font-weight: 700; }
+
 .report {
   margin: 8px 0 12px;
   padding: 12px;
