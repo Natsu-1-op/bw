@@ -724,11 +724,13 @@
   function updateHead() {
     const s = state.session;
     const item = state.item;
-    const samePart = s.items.filter(i => i.part === item.part);
-    const pos = samePart.indexOf(item) + 1;
+    const mains = s.items.filter(i => i.part === item.part && i.stage !== 'followup');
+    const pos = mains.indexOf(item) + 1;
     const label = s.mode === 'mock'
       ? `MOCK · ${state.idx + 1}/${s.items.length}`
-      : `Part ${item.part} · ${pos}/${samePart.length} · ${s.setId}`;
+      : (item.stage === 'followup'
+        ? `Part 3 · 追问 · ${s.setId}`
+        : `Part ${item.part} · ${pos}/${mains.length} · ${s.setId}`);
     $('practice-progress').textContent = label;
     $('practice-chip').textContent = item.part === 2 ? 'PART 2' : `PART ${item.part}`;
   }
@@ -1012,7 +1014,7 @@
       fixBox.innerHTML = fb.fixes.map(f => `
         <div class="fix-item">
           <div class="fix-head"><span class="tag ${f.tag.toLowerCase()}">${TAG_LABEL[f.tag]}</span>
-            <span class="sub">最影响 6.5 的一处</span></div>
+            <span class="sub">${fb.fixes.length > 1 ? '最影响 6.5 的两处' : '最影响 6.5 的一处'}</span></div>
           <p class="fix-issue">${esc(f.issue)}</p>
           ${f.fix ? `<p class="fix-pair"><span class="wrong">${esc(f.evidence || '')}</span>${f.evidence ? ' → ' : ''}<span class="right">${esc(f.fix)}</span></p>` : ''}
         </div>`).join('');
@@ -1264,7 +1266,8 @@
       `<dl class="stat"><dt>硬伤</dt><dd>S1 ${st.counts.S1} · S2 ${st.counts.S2} · S3 ${st.counts.S3} · S4 ${st.counts.S4}</dd></dl>`,
     ];
     if (state.mockBands) {
-      chips.push(`<dl class="stat" style="grid-column:1/-1"><dt>四维</dt><dd>FC ${esc(state.mockBands.FC)} · LR ${esc(state.mockBands.LR)} · GRA ${esc(state.mockBands.GRA)} · P ${esc(state.mockBands.P)}</dd></dl>`);
+      const band = k => (state.mockBands[k] == null || state.mockBands[k] === '') ? '—' : esc(state.mockBands[k]);
+      chips.push(`<dl class="stat" style="grid-column:1/-1"><dt>四维</dt><dd>FC ${band('FC')} · LR ${band('LR')} · GRA ${band('GRA')} · P ${band('P')}</dd></dl>`);
     }
     $('sum-stats').innerHTML = chips.join('');
     const mockBox = $('sum-mock');
