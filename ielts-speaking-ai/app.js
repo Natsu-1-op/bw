@@ -736,11 +736,13 @@
   }
 
   function renderQuestion(item) {
+    const noTts = !('speechSynthesis' in window);
+    // 没语音合成的浏览器（部分安卓 WebView）在模考里必须能看题面，否则整场无从作答
     $('q-text').textContent = item.question;
-    $('q-text').hidden = true;
-    state.showQ = false;
-    $('btn-toggle-q').textContent = '显示题面';
-    $('btn-toggle-q').hidden = state.session.mode === 'mock';
+    state.showQ = state.session.mode === 'mock' && noTts;
+    $('q-text').hidden = !state.showQ;
+    $('btn-toggle-q').textContent = state.showQ ? '隐藏题面' : '显示题面';
+    $('btn-toggle-q').hidden = state.session.mode === 'mock' && !noTts;
     $('q-meta').textContent = metaFor(item);
     $('q-bullets').innerHTML = (item.bullets || []).map(b => `<li>${esc(b)}</li>`).join('');
   }
