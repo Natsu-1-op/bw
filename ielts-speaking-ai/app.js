@@ -144,6 +144,8 @@
 
   /* ---------------- 录音 ---------------- */
   let micStream = null;
+  let micPending = null;
+  let micClosed = false;
   let rec = null;
 
   function pickMime() {
@@ -155,20 +157,36 @@
 
   async function ensureStream() {
     if (micStream && micStream.getTracks().some(t => t.readyState === 'live')) return micStream;
+    // 预授权和真正开录可能同时发生，必须共用同一个 getUserMedia，否则会多留一条活着的麦克风轨道
+    if (micPending) return micPending;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('当前浏览器不支持录音，请用 Safari 或 Chrome 打开。');
     }
-    try {
-      micStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-      });
-    } catch (e) {
-      throw new Error('无法使用麦克风：请在浏览器里允许录音权限（iOS 建议用 Safari）。');
-    }
-    return micStream;
+    micClosed = false;
+    micPending = (async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        });
+        // 等待授权期间用户可能已经退出，别把麦克风留亮
+        if (micClosed) {
+          stream.getTracks().forEach(t => t.stop());
+          throw new Error('麦克风已关闭。');
+        }
+        micStream = stream;
+        return stream;
+      } catch (e) {
+        if (e && e.message === '麦克风已关闭。') throw e;
+        throw new Error('无法使用麦克风：请在浏览器里允许录音权限（iOS 建议用 Safari）。');
+      } finally {
+        micPending = null;
+      }
+    })();
+    return micPending;
   }
 
   function stopMic() {
+    micClosed = true;
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
   }
 
@@ -1190,6 +1208,9 @@
       }
     }
 
+    // 模考的音频已经在 IndexedDB 里留了副本，释放内存里的 blob（8 段可能十几 MB）
+    state.results.forEach(r => { if (r && r.blob) r.blob = null; });
+
     const st = summarize();
     const report = buildReport(st);
 
@@ -1514,7 +1535,16 @@
       toast(ok ? '已复制，粘回私库即可。' : '复制失败，长按上面的文字手动复制。', ok ? 'info' : 'error');
     };
 
-    $('btn-again').onclick = () => showView('home');
+    $('btn-again').onclick = () => {
+      // 回首页时刷新已练标记，别让刚练完的那套还显示「未练」
+      if (state.set && state.set.id !== 'CUSTOM') applySet(state.set.id);
+      else if (state.set) {
+        $('set-title').textContent = '自定义题目';
+        $('set-sub').textContent = '本轮用你粘贴的题目';
+        $('set-chips').innerHTML = '<span class="mini-badge">自定义</span>';
+      }
+      showView('home');
+    };
 
     $('btn-warmup-record').onclick = warmupRecord;
     $('btn-warmup-skip').onclick = () => { $('warmup-card').hidden = true; };
@@ -1584,6 +1614,9 @@
           part2: { title: '自定义题卡', bullets: [] },
           part3: [{ topic: '自定义', questions: [] }, { topic: '自定义', questions: [] }],
         };
+        $('set-title').textContent = '自定义题目';
+        $('set-sub').textContent = '本轮用你粘贴的题目';
+        $('set-chips').innerHTML = '<span class="mini-badge">自定义</span>';
         closeSheets();
         startSession('p1');
       }
