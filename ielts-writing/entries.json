@@ -516,7 +516,7 @@
     "translation": "尽管熬夜可能带来健康风险，但许多年轻上班族仍会加班以赶上紧迫的截止日期。"
    }
   ],
-  "note": "正式写作中表示「带来风险/威胁」常用 pose risks / pose a threat，替代口语化的 bring/lead to problems；搭配让步句型 Although ..., ... as ... 非常好用。",
+  "note": "槽位：[事物/行为] pose health risks (to [人])（主语是风险源，不是人！）。正式写作中表示「带来风险/威胁」常用 pose risks / pose a threat，替代口语化的 bring/lead to problems；搭配让步句型 Although ..., ... as ... 非常好用。",
   "page": ""
  },
  {
@@ -696,7 +696,7 @@
     "translation": "参与社区志愿活动能给年轻人留下强烈的成就感。"
    }
   ],
-  "note": "leave sb. with a strong sense of + 抽象名词（failure 挫败感 / achievement 成就感 / belonging 归属感），比 have 更有画面感。",
+  "note": "槽位：[事物/行为] leave [人] with a strong sense of [抽象名词]（必带 with，不写 have ... for）。可接 failure 挫败感 / achievement 成就感 / belonging 归属感，比 have 更有画面感。",
   "page": ""
  },
  {
@@ -756,7 +756,7 @@
     "translation": "尽管在线学习能给学生更多灵活性，但它往往以面对面交流为代价。"
    }
   ],
-  "note": "利弊题万能让步句型：Although ..., it often comes at the cost of + 名词，替代绝对化的 will not be ...，跨科技、教育、工作、健康话题通用。",
+  "note": "槽位：[选择/好处] come at the cost of [名词]（定冠词 the，不是 a）。利弊题万能让步句型：Although ..., it often comes at the cost of + 名词，替代绝对化的 will not be ...，跨科技、教育、工作、健康话题通用。",
   "page": ""
  },
  {
@@ -796,7 +796,7 @@
     "translation": "举办国际赛事的城市无法避免建设和维护场馆的成本。"
    }
   ],
-  "note": "cannot avoid + the costs of + 名词 表示“绕不开、必须支付某些成本”；主语用 those who + 动词指代某类人群，避免双谓语撞车。",
+  "note": "槽位：[人/组织] cannot avoid the costs of [名词/V-ing]（主语须是人/组织如 those who start...，不用抽象事件作主语）。表示“绕不开、必须支付某些成本”，避免双谓语撞车。",
   "page": ""
  },
  {
@@ -836,7 +836,7 @@
     "translation": "在城市修建更多公园可以通过改善空气质量带来显著的健康益处。"
    }
   ],
-  "note": "句式结构：bring significant + 领域词(safety/health/economic) + benefits by + 动词-ing，在议论文首句直接亮明核心优势与实现路径。",
+  "note": "槽位：[事物/政策] bring significant [领域词] benefits by + V-ing（主语为事物/措施，by 后接动名词）。领域词可用 safety/health/economic，在议论文首句直接亮明核心优势与实现路径。",
   "page": ""
  },
  {
@@ -856,7 +856,7 @@
     "translation": "缺乏清晰沟通会导致工作中本可避免的失误。"
    }
   ],
-  "note": "result in 接后果名词，avoidable + 复数负面名词（collisions / errors / delays）比 lead to some problems 更精准凝练。",
+  "note": "槽位：[原因/缺陷] result in avoidable [复数负面名词]（用 result in 接后果名词）。可接 collisions / errors / delays，比 lead to some problems 更精准凝练。",
   "page": ""
  },
  {
@@ -916,7 +916,7 @@
     "translation": "远程办公能让员工完全掌控自己的日常安排。"
    }
   ],
-  "note": "结构：give sb. full control over + 名词（their own residence / their daily schedules / their finances）；动名词作主语时动词用单三 gives。",
+  "note": "槽位：[事物/行为] give [人] full control over [名词]（动词用 give 非 make；control 作名词非 controlling，必带 over）。可接 their own residence / their daily schedules / their finances；动名词作主语时动词用单三 gives。",
   "page": ""
  },
  {
@@ -936,7 +936,7 @@
     "translation": "市中心的房租不断上涨，让许多年轻人别无选择只能搬到郊区。"
    }
   ],
-  "note": "常和逗号分词结果结构连用：完整句, leaving sb. with no choice but to + 动词原形（逗号后用 leaving，不用原形 leave）。",
+  "note": "槽位：[完整句], leaving [人] with no choice but to + V原（逗号后用 leaving 防双谓语；with 不可省；but to 后接动词原形）。",
   "page": ""
  },
  {
@@ -956,7 +956,7 @@
     "translation": "没有稳定的收入，自由职业者可能面临持续的不确定性。"
    }
   ],
-  "note": "表达被动承受不稳定用 face ongoing uncertainty（不用主动冒险的 take risks）；uncertainty 不可数，不加 a。",
+  "note": "槽位：[人/群体] face ongoing uncertainty（主动直接用 face 不加 with；被动才用 be faced with；uncertainty 不可数）。表达被动承受不稳定用 face（不用主动冒险的 take risks）。",
   "page": ""
  }
 ]
