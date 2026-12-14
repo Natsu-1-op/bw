@@ -961,6 +961,7 @@
     }
     clearTimers();
     stopSpeak();
+    unlockSpeech();
     state.session = draft.session;
     state.idx = Math.max(0, Math.min(draft.session.items.length - 1, Number(draft.idx) || 0));
     state.results = Array.isArray(draft.results) ? draft.results : [];
@@ -1005,6 +1006,7 @@
     clearDraft();
     clearTimers();
     stopSpeak();
+    unlockSpeech();
     state.session = buildSession(mode);
     state.idx = 0;
     state.results = [];
@@ -1055,12 +1057,12 @@
 
   function renderQuestion(item) {
     const noTts = !('speechSynthesis' in window);
-    // 没语音合成的浏览器（部分安卓 WebView）在模考里必须能看题面，否则整场无从作答
+    // 没语音合成的浏览器（部分安卓 WebView）在模考里必须能看题面，否则整场无从作答；Part 2 题卡直接展示
     $('q-text').textContent = item.question;
-    state.showQ = state.session.mode === 'mock' && noTts;
+    state.showQ = item.part === 2 || (state.session.mode === 'mock' && noTts);
     $('q-text').hidden = !state.showQ;
     $('btn-toggle-q').textContent = state.showQ ? '隐藏题面' : '显示题面';
-    $('btn-toggle-q').hidden = state.session.mode === 'mock' && !noTts;
+    $('btn-toggle-q').hidden = item.part === 2 || (state.session.mode === 'mock' && !noTts);
     $('q-meta').textContent = metaFor(item);
     $('q-bullets').innerHTML = (item.bullets || []).map(b => `<li>${esc(b)}</li>`).join('');
   }
@@ -1090,6 +1092,13 @@
       btn.dataset.state = 'busy';
       btn.disabled = true;
       label.textContent = '诊断中…';
+      if (discardBtn) discardBtn.hidden = true;
+      if (sosBtn) sosBtn.hidden = true;
+    } else if (phase === 'feedback') {
+      btn.dataset.state = 'idle';
+      btn.disabled = false;
+      label.textContent = '开始录音';
+      $('record-area').hidden = true;
       if (discardBtn) discardBtn.hidden = true;
       if (sosBtn) sosBtn.hidden = true;
     }
@@ -1191,7 +1200,11 @@
       : ['一', '二', '三', '四'].map((n, i) => `<input type="text" data-kw="${i}" placeholder="要点${n}关键词" value="${esc((item.keywords || [])[i] || '')}">`).join('');
     $('prep-inputs').oninput = e => {
       const i = e.target && e.target.dataset ? e.target.dataset.kw : null;
-      if (i != null) { item.keywords = item.keywords || []; item.keywords[Number(i)] = e.target.value; }
+      if (i != null) {
+        item.keywords = item.keywords || [];
+        item.keywords[Number(i)] = e.target.value;
+        saveDraft();
+      }
     };
 
     const total = 60;
@@ -1268,6 +1281,12 @@
       else enterItem();
       return;
     }
+    if (take.durationSec < 1 || !take.blob || take.blob.size < 800) {
+      setPhase('idle');
+      resetTimer('录音太短，请再说一遍');
+      toast('录音太短，请再说一遍。', 'error');
+      return;
+    }
     saveAudio(take.blob);
 
     setPhase('busy');
@@ -1315,7 +1334,7 @@
     $('btn-next').hidden = true;
     $('btn-skip').hidden = false;
     $('btn-skip').onclick = () => { commitResult({ skipped: true }); advance(); };
-    state.phase = 'feedback';
+    setPhase('feedback');
   }
 
   async function retryDiagnose(item, take) {
@@ -1399,7 +1418,7 @@
       ? { part: 3, qIndex: item.qIndex, question: fb.followUp, parentQuestion: item.question, stage: 'followup', topic: item.topic }
       : null;
 
-    state.phase = 'feedback';
+    setPhase('feedback');
     saveDraft();
     if (fb.followUp) after(900, () => speak(fb.followUp));
   }
@@ -1699,6 +1718,7 @@
       stopMic();
       btn.dataset.recording = '0';
       btn.textContent = '开口纠正';
+      if (!take || take.discarded) return;
       const b64 = await blobToBase64(take.blob);
       const raw = await callGemini({
         system: EXAMINER_SYSTEM,
@@ -2042,9 +2062,9 @@
       stopMic();
     });
 
-    document.addEventListener('touchstart', function once() {
+    document.addEventListener('pointerdown', function once() {
       unlockSpeech();
-      document.removeEventListener('touchstart', once);
+      document.removeEventListener('pointerdown', once);
     }, { passive: true });
 
     if ('speechSynthesis' in window) {
