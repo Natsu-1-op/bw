@@ -238,5 +238,29 @@ window.WritingErrorCards = [
     wrong: 'Anything cannot disturb the running of a machine, as it can do well in a fixed system.',
     right: 'Nothing can distract a machine, as it simply follows a set program.',
     note: '句首表全称否定用 Nothing can，不用 Anything cannot；disturb 指打扰，distract 指使分心，写机器不受干扰用后者。'
+  },
+  {
+    id: '写作-纠错:e2-development-are-efficiency',
+    book: '写作-纠错',
+    tag: 'E2 · 主谓一致 + E1 冠词',
+    wrong: 'The development of science and technology are more significant as it can improve the production efficiency.',
+    right: 'The development of science and technology is more significant as it can improve production efficiency.',
+    note: '主语核心词 the development 是单数，谓语用 is；泛指生产效率 production efficiency 不可数，不加 the。'
+  },
+  {
+    id: '写作-纠错:e2-cost-time-sell-price',
+    book: '写作-纠错',
+    tag: 'E2 · 动宾搭配 + E1 冠词',
+    wrong: 'Machines may cost less time and help to sell higher price.',
+    right: 'Machines may take less time and help farmers sell their crops at a higher price.',
+    note: '表示“省时/少花时间”用 take less time（不用 cost）；sell 是及物动词须带宾语，卖高价用 at a higher price（可数单数 price 不裸奔）。'
+  },
+  {
+    id: '写作-纠错:e4-not-need-and-live',
+    book: '写作-纠错',
+    tag: 'E4 · 否定辖域断开',
+    wrong: 'People do not need to work by hand and live better than before.',
+    right: 'People do not need to work by hand and can live better than before.',
+    note: 'and 会把后面的 live better 拖进 do not need to 的否定范围；加情态动词 can（或 they can）即可断开否定辖域。'
   }
 ];
