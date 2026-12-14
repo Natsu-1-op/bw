@@ -958,5 +958,45 @@
   ],
   "note": "槽位：[人/群体] face ongoing uncertainty（主动直接用 face 不加 with；被动才用 be faced with；uncertainty 不可数）。表达被动承受不稳定用 face（不用主动冒险的 take risks）。",
   "page": ""
+ },
+ {
+  "id": "写作-education-13:deserve greater priority",
+  "book": "写作-education-13",
+  "term": "deserve greater priority",
+  "meaning": "值得更高优先级 / 更应被重视",
+  "phonetic": "",
+  "source": "写作-education-13 · 写作词块",
+  "sentence": "Although history can help people minimize human errors by learning from past experience, science and technology subjects deserve greater priority as they can improve production efficiency.",
+  "translation": "尽管历史能帮助人们吸取过往经验从而减少人为失误，科技学科仍值得更高的优先级，因为它们能提高生产效率。",
+  "target": "deserve greater priority",
+  "extensions": [
+   {
+    "meaning": "换语境用：值得更高优先级 / 更应被重视",
+    "example": "Public healthcare deserves greater priority in the government budget.",
+    "translation": "在政府预算中，公共医疗值得获得更高的优先级。"
+   }
+  ],
+  "note": "槽位：[政策/学科/议题] deserve greater priority（priority 此处不可数，不加 a）。在“讨论两者重要性”或政府预算分配题里直接用来亮明优先级，避免只写 is more important。",
+  "page": ""
+ },
+ {
+  "id": "写作-education-13:enjoy a higher standard of living",
+  "book": "写作-education-13",
+  "term": "enjoy a higher standard of living",
+  "meaning": "享受更高的生活水平",
+  "phonetic": "",
+  "source": "写作-education-13 · 写作词块",
+  "sentence": "Therefore, people no longer need to rely solely on manual labour and can enjoy a higher standard of living.",
+  "translation": "因此，人们不再需要单纯依赖体力劳动，从而能享受更高的生活水平。",
+  "target": "enjoy a higher standard of living",
+  "extensions": [
+   {
+    "meaning": "换语境用：享受更高的生活水平",
+    "example": "With more job opportunities, local residents can enjoy a higher standard of living.",
+    "translation": "有了更多工作机会，当地居民就能享受更高的生活水平。"
+   }
+  ],
+  "note": "槽位：[人/群体] enjoy a higher standard of living（主语须是人；也可替换成 enjoy a better quality of life）。用来把“活得更好”升级为地道书面收尾，避免口语化的 live better。",
+  "page": ""
  }
 ]
