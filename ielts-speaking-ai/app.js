@@ -254,7 +254,7 @@
     if (!key) throw new Error('未填写 API Key');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent`;
     const body = {
-      contents: [{ role: 'user', parts: [{ text: `Say in a calm British accent: ${text}` }] }],
+      contents: [{ role: 'user', parts: [{ text }] }],
       generationConfig: {
         responseModalities: ['AUDIO'],
         speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
