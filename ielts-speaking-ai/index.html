@@ -8,7 +8,7 @@
   <link rel="icon" href="data:,">
   <title>雅思口语 · 逐题过关</title>
   <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="app.js?v=8"></script>
+  <script defer src="app.js?v=9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -26,7 +26,7 @@
         <span id="key-dot" class="dot" aria-hidden="true"></span>
         <span class="status-main">
           <strong id="key-label">未配置 API Key</strong>
-          <small id="model-label">gemini-2.5-flash</small>
+          <small id="model-label">gemini-3.6-flash</small>
         </span>
         <span class="chev">设置</span>
       </button>
@@ -172,14 +172,15 @@
       <label class="field">
         <span>模型</span>
         <select id="select-model">
-          <option value="gemini-2.5-flash">gemini-2.5-flash（默认推荐）</option>
-          <option value="gemini-2.5-pro">gemini-2.5-pro（深度验收）</option>
+          <option value="gemini-3.6-flash">gemini-3.6-flash（默认推荐）</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（极速省额）</option>
+          <option value="gemini-3.8-flash">gemini-3.8-flash（深度验收）</option>
           <option value="__custom">自定义模型名…</option>
         </select>
       </label>
       <label class="field" id="custom-model-field" hidden>
         <span>自定义模型名</span>
-        <input id="input-model-custom" type="text" autocomplete="off" placeholder="例如 gemini-2.5-flash">
+        <input id="input-model-custom" type="text" autocomplete="off" placeholder="例如 gemini-3.6-flash">
       </label>
       <div class="row-between gap">
         <button id="btn-save-settings" class="primary" type="button">保存</button>

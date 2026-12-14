@@ -22,7 +22,13 @@
   const SET_KEY = 'ielts_speaking_v2_set';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
-  const DEFAULT_MODEL = 'gemini-2.5-flash';
+  const DEFAULT_MODEL = 'gemini-3.6-flash';
+  const KNOWN_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
+  const DEPRECATED_MODEL_MAP = {
+    'gemini-2.5-flash': 'gemini-3.6-flash',
+    'gemini-2.5-flash-lite': 'gemini-3.5-flash-lite',
+    'gemini-2.5-pro': 'gemini-3.8-flash',
+  };
   const MAX_HISTORY = 30;
   const MAX_WEAK = 2;
   const MAX_AUDIO = 20;
@@ -89,7 +95,16 @@
     try { return fn() || fallback; } catch (e) { return fallback; }
   }
   const getKey = () => safeGet(() => sessionStorage.getItem(KEY_SESSION)) || safeGet(() => localStorage.getItem(KEY_LOCAL)) || '';
-  const getModel = () => safeGet(() => localStorage.getItem(MODEL_STORAGE)) || DEFAULT_MODEL;
+  function getModel() {
+    const saved = safeGet(() => localStorage.getItem(MODEL_STORAGE));
+    if (!saved) return DEFAULT_MODEL;
+    if (DEPRECATED_MODEL_MAP[saved]) {
+      const next = DEPRECATED_MODEL_MAP[saved];
+      store.string(MODEL_STORAGE, next);
+      return next;
+    }
+    return saved;
+  }
 
   function refreshStatus() {
     const key = getKey();
@@ -320,9 +335,9 @@
     throw new Error('模型返回的 JSON 解析失败，请重试一次。');
   }
 
-  function buildBody(parts, system, temperature, noThinking) {
+  function buildBody(parts, system, temperature, thinkingConfig) {
     const generationConfig = { temperature, responseMimeType: 'application/json' };
-    if (noThinking) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
     const body = { contents: [{ role: 'user', parts }], generationConfig };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
     return body;
@@ -355,17 +370,16 @@
     const m = model || getModel();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`;
 
-    // flash 系列默认关思考省时间；pro / flash-lite 不支持 thinkingBudget:0，
-    // 万一自定义模型也报 400，就自动去掉这个字段再试一次。
-    const preferNoThinking = m.startsWith('gemini-2.5-flash') && !m.includes('lite');
-    const plan = preferNoThinking ? [true, false] : [false];
+    // Gemini 3 flash 系列默认用低思考提速；不支持或自定义模型报 400 时自动去掉 thinkingConfig 重试。
+    const preferLowThinking = m.startsWith('gemini-3.') && m.includes('flash') && !m.includes('lite');
+    const plan = preferLowThinking ? [{ thinkingLevel: 'LOW' }, null] : [null];
 
     let lastErr = null;
     for (let i = 0; i < plan.length; i += 1) {
-      const noThinking = plan[i];
+      const thinkingConfig = plan[i];
       const { res, data } = await postOnce({
         url, key, timeoutMs,
-        body: buildBody(parts, system, temperature, noThinking),
+        body: buildBody(parts, system, temperature, thinkingConfig),
       });
       if (res.ok) {
         const raw = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
@@ -375,7 +389,7 @@
       }
       const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
       lastErr = new Error(`模型调用失败（${res.status}）：${msg}`);
-      const retryable = res.status === 400 && noThinking;
+      const retryable = res.status === 400 && !!thinkingConfig;
       if (!retryable) throw lastErr;
     }
     throw lastErr;
@@ -1401,8 +1415,7 @@
   function syncModelSelect() {
     const m = getModel();
     const sel = $('select-model');
-    const known = ['gemini-2.5-flash', 'gemini-2.5-pro'];
-    if (known.includes(m)) {
+    if (KNOWN_MODELS.includes(m)) {
       sel.value = m;
       $('custom-model-field').hidden = true;
     } else {
