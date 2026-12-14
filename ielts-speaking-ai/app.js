@@ -16,13 +16,18 @@
   const KEY_SESSION = 'ielts_speaking_gemini_key';
   const KEY_LOCAL = 'ielts_speaking_gemini_key_local';
   const MODEL_STORAGE = 'ielts_speaking_gemini_model';
+  const TTS_MODE_KEY = 'ielts_speaking_tts_mode';
+  const TTS_VOICE_KEY = 'ielts_speaking_tts_voice';
   const HIST_KEY = 'ielts_speaking_v2_history';
   const WEAK_KEY = 'ielts_speaking_v2_weakpoints';
   const PRACTICED_KEY = 'ielts_speaking_v2_practiced';
   const SET_KEY = 'ielts_speaking_v2_set';
+  const DRAFT_KEY = 'ielts_speaking_v2_draft';
   const IDB_NAME = 'ielts-speaking-ai-recordings';
   const IDB_STORE = 'blobs';
   const DEFAULT_MODEL = 'gemini-3.6-flash';
+  const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
+  const TTS_VOICES = ['Kore', 'Puck', 'Aoede'];
   const KNOWN_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'];
   const DEPRECATED_MODEL_MAP = {
     'gemini-2.5-flash': 'gemini-3.6-flash',
@@ -106,6 +111,12 @@
     return saved;
   }
 
+  const getTtsMode = () => (safeGet(() => localStorage.getItem(TTS_MODE_KEY)) === 'browser' ? 'browser' : 'ai');
+  const getTtsVoice = () => {
+    const v = safeGet(() => localStorage.getItem(TTS_VOICE_KEY));
+    return TTS_VOICES.includes(v) ? v : 'Kore';
+  };
+
   function refreshStatus() {
     const key = getKey();
     $('key-dot').className = 'dot' + (key ? ' ok' : '');
@@ -116,20 +127,172 @@
   /* ---------------- 语音 ---------------- */
   let voiceCache = [];
   let audioUrls = [];
+  const ttsCache = new Map();
+  let ttsAudio = null;
+  let ttsUnlocked = false;
+  let speakSeq = 0;
+  let activeSpeakResolve = null;
+
+  const BAD_VOICE_RE = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Eddy|Flo|Grandma|Grandpa|Reed|Rocko|Sandy|Shelley/i;
+  const GOOD_VOICE_RE = /Google UK English|Microsoft (?:Libby|Sonia|Ryan|Maisie)|Serena|Daniel|Martha|Arthur|Kate|Oliver|Stephanie/i;
+
   function loadVoices() {
     if (!('speechSynthesis' in window)) return;
     voiceCache = window.speechSynthesis.getVoices() || [];
   }
+
+  function voiceScore(v) {
+    if (!v || !/^en/i.test(v.lang || '')) return -999;
+    const name = v.name || '';
+    if (BAD_VOICE_RE.test(name)) return -500;
+    let s = 0;
+    if (GOOD_VOICE_RE.test(name)) s += 100;
+    if (/natural|neural|enhanced|premium|online|google/i.test(name)) s += 40;
+    if (/^en[-_]GB/i.test(v.lang)) s += 30;
+    else if (/^en[-_]AU/i.test(v.lang)) s += 15;
+    else if (/^en[-_]US/i.test(v.lang)) s += 10;
+    if (/compact/i.test(name)) s -= 20;
+    if (v.localService === false) s += 10;
+    return s;
+  }
+
   function pickVoice() {
     if (!voiceCache.length) loadVoices();
-    return voiceCache.find(v => /^en[-_]GB/i.test(v.lang)) || voiceCache.find(v => /^en[-_]AU/i.test(v.lang)) || voiceCache.find(v => /^en/i.test(v.lang)) || null;
+    const candidates = voiceCache
+      .map(v => ({ v, s: voiceScore(v) }))
+      .filter(x => x.s > -200)
+      .sort((a, b) => b.s - a.s);
+    if (candidates.length) return candidates[0].v;
+    return voiceCache.find(v => /^en[-_]GB/i.test(v.lang)) || voiceCache.find(v => /^en/i.test(v.lang)) || null;
   }
-  function speak(text, { rate = 0.96 } = {}) {
+
+  function settleActiveSpeak() {
+    if (activeSpeakResolve) {
+      const fn = activeSpeakResolve;
+      activeSpeakResolve = null;
+      fn();
+    }
+  }
+
+  function stopSpeak() {
+    speakSeq += 1;
+    if (ttsAudio) {
+      try { ttsAudio.pause(); ttsAudio.onended = null; ttsAudio.onerror = null; } catch (e) {}
+    }
+    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+    settleActiveSpeak();
+  }
+
+  function unlockSpeech() {
+    if ('speechSynthesis' in window) {
+      try {
+        const u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+    if (!ttsUnlocked && typeof Audio !== 'undefined') {
+      try {
+        if (!ttsAudio) ttsAudio = new Audio();
+        // 极短静音 WAV，确保 iOS Safari 在用户手势后允许异步播放 AI 考官音频
+        ttsAudio.src = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+        ttsAudio.volume = 0;
+        const p = ttsAudio.play();
+        if (p && p.then) {
+          p.then(() => {
+            ttsUnlocked = true;
+            ttsAudio.pause();
+            ttsAudio.volume = 1;
+          }).catch(() => { ttsAudio.volume = 1; });
+        } else {
+          ttsUnlocked = true;
+          ttsAudio.volume = 1;
+        }
+      } catch (e) {}
+    }
+  }
+
+  function b64ToBytes(b64) {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
+
+  function audioToBlobUrl(b64, mimeType) {
+    const raw = b64ToBytes(b64);
+    const lower = String(mimeType || '').toLowerCase();
+    if (!lower || lower.includes('pcm') || lower.includes('l16')) {
+      const m = lower.match(/rate=(\d+)/);
+      const sampleRate = m ? Number(m[1]) : 24000;
+      const buf = new ArrayBuffer(44 + raw.length);
+      const view = new DataView(buf);
+      const writeStr = (off, s) => { for (let i = 0; i < s.length; i += 1) view.setUint8(off + i, s.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + raw.length, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, raw.length, true);
+      new Uint8Array(buf, 44).set(raw);
+      return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    }
+    return URL.createObjectURL(new Blob([raw], { type: mimeType.split(';')[0] }));
+  }
+
+  async function fetchTtsUrl(text, voice, keyOverride = '') {
+    const cacheKey = `${voice}::${text}`;
+    if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
+    const key = keyOverride || getKey();
+    if (!key) throw new Error('未填写 API Key');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(TTS_MODEL)}:generateContent`;
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: `Say in a calm British accent: ${text}` }] }],
+      generationConfig: {
+        responseModalities: ['AUDIO'],
+        speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
+      },
+    };
+    const { res, data } = await postOnce({ url, key, body, timeoutMs: 15000 });
+    if (!res.ok) {
+      const msg = (data && data.error && data.error.message) || ('HTTP ' + res.status);
+      throw new Error(msg);
+    }
+    const parts = ((data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || []);
+    const inline = parts.find(p => p && p.inlineData && p.inlineData.data);
+    if (!inline) throw new Error('模型未返回音频');
+    const blobUrl = audioToBlobUrl(inline.inlineData.data, inline.inlineData.mimeType || 'audio/L16;rate=24000');
+    if (ttsCache.size >= 40) {
+      const firstKey = ttsCache.keys().next().value;
+      const oldUrl = ttsCache.get(firstKey);
+      ttsCache.delete(firstKey);
+      try { URL.revokeObjectURL(oldUrl); } catch (e) {}
+    }
+    ttsCache.set(cacheKey, blobUrl);
+    return blobUrl;
+  }
+
+  function speakBrowser(text, { rate = 0.96, seq = speakSeq } = {}) {
     const body = String(text || '').trim();
     if (!body || !('speechSynthesis' in window)) return Promise.resolve();
     return new Promise(resolve => {
+      if (seq !== speakSeq) { resolve(); return; }
       let done = false;
-      const fin = () => { if (!done) { done = true; resolve(); } };
+      const fin = () => {
+        if (!done) {
+          done = true;
+          if (activeSpeakResolve === fin) activeSpeakResolve = null;
+          resolve();
+        }
+      };
+      activeSpeakResolve = fin;
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(body);
@@ -145,16 +308,52 @@
       } catch (e) { fin(); }
     });
   }
-  function stopSpeak() {
-    if ('speechSynthesis' in window) { try { window.speechSynthesis.cancel(); } catch (e) {} }
+
+  async function speakAi(text, { rate = 1, voice = getTtsVoice(), key = '', seq = speakSeq } = {}) {
+    const audioUrl = await fetchTtsUrl(text, voice, key);
+    if (seq !== speakSeq) return;
+    if (!ttsAudio) ttsAudio = new Audio();
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const fin = (err) => {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        ttsAudio.onended = null;
+        ttsAudio.onerror = null;
+        if (activeSpeakResolve === resolveOk) activeSpeakResolve = null;
+        if (err) reject(err);
+        else resolve();
+      };
+      const resolveOk = () => fin(null);
+      activeSpeakResolve = resolveOk;
+      const guard = setTimeout(() => fin(null), Math.min(26000, 2000 + text.length * 105));
+      ttsAudio.pause();
+      ttsAudio.src = audioUrl;
+      ttsAudio.volume = 1;
+      ttsAudio.playbackRate = Math.max(0.85, Math.min(1.15, Number(rate) || 1));
+      ttsAudio.onended = () => fin(null);
+      ttsAudio.onerror = () => fin(new Error('音频播放失败'));
+      const p = ttsAudio.play();
+      if (p && p.catch) p.catch(e => fin(e || new Error('自动播放受限')));
+    });
   }
-  function unlockSpeech() {
-    if (!('speechSynthesis' in window)) return;
-    try {
-      const u = new SpeechSynthesisUtterance(' ');
-      u.volume = 0;
-      window.speechSynthesis.speak(u);
-    } catch (e) {}
+
+  function speak(text, { rate = 0.96, mode = '', voice = '', key = '', onFallback = null } = {}) {
+    const body = String(text || '').trim();
+    if (!body) return Promise.resolve();
+    stopSpeak();
+    const mySeq = speakSeq;
+    const useMode = mode || getTtsMode();
+    const useKey = key || getKey();
+    if (useMode === 'ai' && useKey) {
+      return speakAi(body, { rate: rate < 0.95 ? 0.95 : 1, voice: voice || getTtsVoice(), key: useKey, seq: mySeq }).catch(err => {
+        if (mySeq !== speakSeq) return;
+        if (typeof onFallback === 'function') onFallback(err);
+        return speakBrowser(body, { rate, seq: mySeq });
+      });
+    }
+    return speakBrowser(body, { rate, seq: mySeq });
   }
 
   /* ---------------- 录音 ---------------- */
@@ -224,7 +423,7 @@
       }
       const chunks = [];
       const startAt = Date.now();
-      const st = { recorder, startAt, stopping: false, ticker: null, onTick };
+      const st = { recorder, startAt, stopping: false, discarded: false, ticker: null, onTick };
       st.done = new Promise((resolve, reject) => {
         recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
         recorder.onerror = () => reject(new Error('录音出错，请重试。'));
@@ -234,7 +433,7 @@
           const type = (recorder.mimeType || mime || 'audio/mp4').split(';')[0];
           const blob = new Blob(chunks, { type });
           if (rec === st) rec = null;
-          resolve({ blob, mimeType: type, durationSec });
+          resolve({ blob, mimeType: type, durationSec, discarded: !!st.discarded });
         };
       });
       rec = st;
@@ -252,6 +451,11 @@
     if (!rec || rec.stopping) return;
     rec.stopping = true;
     try { rec.recorder.stop(); } catch (e) {}
+  }
+  function discardRecording() {
+    if (!rec) return;
+    rec.discarded = true;
+    requestStop();
   }
   const isRecording = () => !!(rec && rec.recorder && rec.recorder.state === 'recording');
 
@@ -288,7 +492,7 @@
 
   async function saveAudio(blob) {
     const db = await openDb();
-    if (!db || !blob) return;
+    if (!db || !blob) return '';
     const key = 'r-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     try {
       await new Promise((resolve, reject) => {
@@ -302,7 +506,21 @@
         const tx = db.transaction(IDB_STORE, 'readwrite');
         tx.objectStore(IDB_STORE).delete(item.key);
       });
-    } catch (e) {}
+      return key;
+    } catch (e) { return ''; }
+  }
+
+  async function getAudio(key) {
+    const db = await openDb();
+    if (!db || !key) return null;
+    try {
+      return await new Promise(resolve => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result && req.result.blob ? req.result.blob : null);
+        req.onerror = () => resolve(null);
+      });
+    } catch (e) { return null; }
   }
 
   async function listAudio(limit = MAX_AUDIO) {
@@ -692,6 +910,91 @@
     return { mode, setId: set.id, setLabel: `${set.id} Full Mock`, items };
   }
 
+  function saveDraft() {
+    if (!state.session || $('view-practice').hidden) return;
+    const draft = {
+      ts: Date.now(),
+      session: state.session,
+      idx: state.idx,
+      results: (state.results || []).map(r => Object.assign({}, r, { blob: undefined })),
+      attempt: state.attempt,
+      firstExposed: state.firstExposed,
+      feedback: state.feedback,
+      pendingFollowUp: state.pendingFollowUp,
+    };
+    store.set(DRAFT_KEY, draft);
+  }
+
+  function clearDraft() {
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    renderResumeCard();
+  }
+
+  function renderResumeCard() {
+    const box = $('resume-card');
+    if (!box) return;
+    const draft = store.get(DRAFT_KEY, null);
+    if (!draft || !draft.session || !Array.isArray(draft.session.items) || !draft.session.items.length) {
+      box.hidden = true;
+      return;
+    }
+    const s = draft.session;
+    const total = s.items.length;
+    const cur = Math.min(total, (Number(draft.idx) || 0) + 1);
+    const done = Array.isArray(draft.results) ? draft.results.length : 0;
+    const modeTag = s.mode === 'mock' ? 'Full Mock' : (s.mode === 'p23' ? 'Part 2+3' : 'Part 1');
+    $('resume-title').textContent = s.setLabel || s.setId || '上次未完成练习';
+    $('resume-sub').textContent = `${modeTag} · 第 ${cur}/${total} 题 · 已答 ${done} 题`;
+    box.hidden = false;
+  }
+
+  function resumeDraft() {
+    const draft = store.get(DRAFT_KEY, null);
+    if (!draft || !draft.session || !Array.isArray(draft.session.items) || !draft.session.items.length) {
+      clearDraft();
+      return;
+    }
+    if (!getKey()) {
+      toast('先填 API Key 才能继续诊断。', 'error');
+      openSettings();
+      return;
+    }
+    clearTimers();
+    stopSpeak();
+    state.session = draft.session;
+    state.idx = Math.max(0, Math.min(draft.session.items.length - 1, Number(draft.idx) || 0));
+    state.results = Array.isArray(draft.results) ? draft.results : [];
+    state.mockBands = null;
+    state.mockSummary = '';
+    state.mockTopFixes = [];
+    if (draft.session.setId && state.sets.some(x => x.id === draft.session.setId)) {
+      applySet(draft.session.setId);
+    }
+    showView('practice');
+    ensureStream().catch(() => {});
+    if (draft.feedback && draft.session.mode !== 'mock') {
+      const item = state.session.items[state.idx];
+      if (item) {
+        state.item = item;
+        state.attempt = Number(draft.attempt) || 1;
+        state.firstExposed = Array.isArray(draft.firstExposed) ? draft.firstExposed : null;
+        state.lastTake = null;
+        state.errTake = null;
+        updateHead();
+        renderQuestion(item);
+        resetTimer(draft.feedback.durationSec ? `本遍 ${draft.feedback.durationSec} 秒` : '');
+        $('prep-box').hidden = true;
+        $('record-area').hidden = false;
+        $('btn-sos').hidden = false;
+        setPhase('idle');
+        presentFeedback(item, draft.feedback, null);
+        if (draft.pendingFollowUp) state.pendingFollowUp = draft.pendingFollowUp;
+        return;
+      }
+    }
+    enterItem();
+  }
+
   function startSession(mode) {
     if (!state.set) { toast('题库还没加载好，稍等或刷新页面。', 'error'); return; }
     if (!getKey()) {
@@ -699,6 +1002,7 @@
       openSettings();
       return;
     }
+    clearDraft();
     clearTimers();
     stopSpeak();
     state.session = buildSession(mode);
@@ -765,21 +1069,29 @@
     state.phase = phase;
     const btn = $('btn-record');
     const label = $('record-label');
+    const discardBtn = $('btn-discard');
+    const sosBtn = $('btn-sos');
     const mock = state.session && state.session.mode === 'mock';
     if (phase === 'idle') {
       btn.dataset.state = 'idle';
       btn.disabled = false;
       label.textContent = '开始录音';
       $('record-area').hidden = false;
+      if (discardBtn) discardBtn.hidden = true;
+      if (sosBtn) sosBtn.hidden = !!mock;
     } else if (phase === 'recording') {
       btn.dataset.state = mock ? 'mock' : 'recording';
       btn.disabled = false;
       label.textContent = mock ? '答完，下一题' : '结束录音';
       $('record-area').hidden = false;
+      if (discardBtn) discardBtn.hidden = !!mock;
+      if (sosBtn) sosBtn.hidden = true;
     } else if (phase === 'busy') {
       btn.dataset.state = 'busy';
       btn.disabled = true;
       label.textContent = '诊断中…';
+      if (discardBtn) discardBtn.hidden = true;
+      if (sosBtn) sosBtn.hidden = true;
     }
   }
 
@@ -851,6 +1163,7 @@
     $('btn-sos').hidden = state.session.mode === 'mock';
 
     if (!item.question) { state.idx++; enterItem(); return; }
+    saveDraft();
 
     if (item.part === 2 && item.needsPrep) {
       startPrep(item);
@@ -933,23 +1246,29 @@
   }
 
   async function handleTake(item, take) {
+    if (!take || take.discarded) {
+      setPhase('idle');
+      if (!$('view-practice').hidden) resetTimer('已放弃本遍，点下面重说');
+      return;
+    }
     state.lastTake = take;
     paintTimer(take.durationSec, item);
     $('timer-note').textContent = `本遍 ${take.durationSec} 秒`;
-    saveAudio(take.blob);
 
     if (state.session.mode === 'mock') {
+      const audioKey = await saveAudio(take.blob);
       state.results.push({
         key: item.qIndex, part: item.part, qIndex: item.qIndex, question: item.question,
         durationSec: take.durationSec, fillerCount: 0, exposed: [], remaining: [],
         natural65: '', transcript: '', pronTip: '', skipped: false,
-        blob: take.blob, mimeType: take.mimeType,
+        blob: take.blob, mimeType: take.mimeType, audioKey,
       });
       state.idx += 1;
       if (state.idx >= state.session.items.length) finishSession();
       else enterItem();
       return;
     }
+    saveAudio(take.blob);
 
     setPhase('busy');
     const followUp = item.part === 3 && item.stage === 'seed';
@@ -1081,6 +1400,7 @@
       : null;
 
     state.phase = 'feedback';
+    saveDraft();
     if (fb.followUp) after(900, () => speak(fb.followUp));
   }
 
@@ -1198,6 +1518,14 @@
     const s = state.session;
     if (!s) return;
 
+    if (s.mode === 'mock' && !state.mockBands) {
+      for (const r of state.results) {
+        if (r && !r.blob && r.audioKey) {
+          r.blob = await getAudio(r.audioKey);
+        }
+      }
+    }
+
     if (s.mode === 'mock' && state.results.some(r => r.blob) && !state.mockBands) {
       setPhase('busy');
       $('practice-progress').textContent = '整场总评中…';
@@ -1248,6 +1576,7 @@
 
     updateWeakpoints();
     markPracticed(s.setId, s.mode);
+    clearDraft();
     renderSummary(st, report);
     showView('summary');
     setPhase('idle');
@@ -1408,6 +1737,10 @@
     $('input-key').value = getKey();
     $('chk-remember').checked = !!safeGet(() => localStorage.getItem(KEY_LOCAL));
     syncModelSelect();
+    const ttsMode = getTtsMode();
+    $('select-tts-mode').value = ttsMode;
+    $('select-tts-voice').value = getTtsVoice();
+    $('tts-voice-field').hidden = ttsMode !== 'ai';
     $('settings-note').textContent = '';
     openSheet('sheet-settings');
   }
@@ -1488,6 +1821,11 @@
     $('mode-p1').onclick = () => startSession('p1');
     $('mode-p23').onclick = () => startSession('p23');
     $('mode-mock').onclick = () => startSession('mock');
+    $('btn-resume').onclick = resumeDraft;
+    $('btn-resume-drop').onclick = () => {
+      clearDraft();
+      toast('已放弃上次未完成的练习。');
+    };
 
     $('btn-random').onclick = () => {
       if (!state.sets.length) return;
@@ -1500,10 +1838,12 @@
     };
 
     $('btn-back').onclick = () => {
-      if (isRecording()) requestStop();
+      if (isRecording()) discardRecording();
+      saveDraft();
       clearTimers();
       stopSpeak();
       stopMic();
+      renderResumeCard();
       showView('home');
     };
 
@@ -1521,6 +1861,10 @@
     $('btn-record').onclick = () => {
       if (state.phase === 'recording') { requestStop(); return; }
       if (state.phase === 'idle' && state.item) beginAnswer(state.item);
+    };
+
+    $('btn-discard').onclick = () => {
+      if (isRecording()) discardRecording();
     };
 
     $('btn-retry').onclick = () => {
@@ -1561,6 +1905,7 @@
         $('set-sub').textContent = '本轮用你粘贴的题目';
         $('set-chips').innerHTML = '<span class="mini-badge">自定义</span>';
       }
+      renderResumeCard();
       showView('home');
     };
 
@@ -1583,6 +1928,10 @@
       if (custom) $('input-model-custom').focus();
     };
 
+    $('select-tts-mode').onchange = () => {
+      $('tts-voice-field').hidden = $('select-tts-mode').value !== 'ai';
+    };
+
     $('btn-save-settings').onclick = () => {
       const key = String($('input-key').value || '').trim();
       const remember = $('chk-remember').checked;
@@ -1600,6 +1949,8 @@
       if (model === '__custom') model = String($('input-model-custom').value || '').trim();
       if (!model) model = DEFAULT_MODEL;
       store.string(MODEL_STORAGE, model);
+      store.string(TTS_MODE_KEY, $('select-tts-mode').value === 'browser' ? 'browser' : 'ai');
+      store.string(TTS_VOICE_KEY, $('select-tts-voice').value || 'Kore');
       refreshStatus();
       closeSheets();
       toast(key ? '已保存，可以开练。' : '已清空 Key。');
@@ -1616,6 +1967,29 @@
         $('settings-note').textContent = res.ok ? '连接正常 ✓' : `失败 HTTP ${res.status}`;
       } catch (e) {
         $('settings-note').textContent = '连不上：检查代理/VPN 是否覆盖 generativelanguage.googleapis.com';
+      }
+    };
+
+    $('btn-test-tts').onclick = async () => {
+      const mode = $('select-tts-mode').value === 'browser' ? 'browser' : 'ai';
+      const voice = $('select-tts-voice').value || 'Kore';
+      const key = String($('input-key').value || '').trim() || getKey();
+      if (mode === 'ai' && !key) {
+        $('settings-note').textContent = '试听 AI 考官语音需要先填入 Key，或先切到「浏览器语音」。';
+        return;
+      }
+      $('settings-note').textContent = mode === 'ai' ? `正在试听 AI 语音（${voice}）…` : '正在试听浏览器语音…';
+      let fellBack = null;
+      await speak('Good morning. Could you tell me a little about where you live?', {
+        mode,
+        voice,
+        key,
+        onFallback: err => { fellBack = err; },
+      });
+      if (fellBack) {
+        $('settings-note').textContent = `AI 语音暂不可用（${fellBack.message}），已自动切到浏览器语音`;
+      } else {
+        $('settings-note').textContent = mode === 'ai' ? `AI 语音试听正常 ✓（${voice}）` : '浏览器语音试听完成 ✓';
       }
     };
 
@@ -1656,11 +2030,15 @@
     });
 
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && isRecording()) requestStop();
+      if (document.hidden) {
+        saveDraft();
+        if (isRecording()) requestStop();
+      }
     });
 
     window.addEventListener('beforeunload', () => {
-      if (isRecording()) requestStop();
+      saveDraft();
+      if (isRecording()) discardRecording();
       stopMic();
     });
 
@@ -1679,6 +2057,7 @@
     bind();
     loadWarmup();
     renderWarmup();
+    renderResumeCard();
     refreshStatus();
     loadSets();
   }

@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="icon" href="data:,">
   <title>雅思口语 · 逐题过关</title>
-  <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="app.js?v=9"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="app.js?v=10"></script>
 </head>
 <body>
   <header class="topbar">
@@ -30,6 +30,18 @@
         </span>
         <span class="chev">设置</span>
       </button>
+
+      <div id="resume-card" class="card resume-card" hidden>
+        <div class="row-between">
+          <div class="min0">
+            <p class="eyebrow">未完成的练习</p>
+            <strong id="resume-title" class="resume-title">—</strong>
+            <p id="resume-sub" class="sub">—</p>
+          </div>
+          <button id="btn-resume-drop" class="link small" type="button">放弃</button>
+        </div>
+        <button id="btn-resume" class="primary" type="button">继续上次练习</button>
+      </div>
 
       <div class="card set-card">
         <div class="row-between">
@@ -113,6 +125,7 @@
 
       <div id="record-area" class="record-area">
         <button id="btn-record" class="record" type="button"><span id="record-label">开始录音</span></button>
+        <button id="btn-discard" class="ghost small" type="button" hidden>重说不提交</button>
         <button id="btn-sos" class="link small" type="button">卡壳救急</button>
       </div>
 
@@ -182,9 +195,25 @@
         <span>自定义模型名</span>
         <input id="input-model-custom" type="text" autocomplete="off" placeholder="例如 gemini-3.6-flash">
       </label>
+      <label class="field">
+        <span>考官 / 示范语音</span>
+        <select id="select-tts-mode">
+          <option value="ai">AI 真人考官（Gemini 语音 · 推荐）</option>
+          <option value="browser">浏览器语音（0 流量免费）</option>
+        </select>
+      </label>
+      <label class="field" id="tts-voice-field">
+        <span>AI 考官音色</span>
+        <select id="select-tts-voice">
+          <option value="Kore">Kore（清晰女声 · 推荐）</option>
+          <option value="Puck">Puck（自然男声）</option>
+          <option value="Aoede">Aoede（温和女声）</option>
+        </select>
+      </label>
       <div class="row-between gap">
         <button id="btn-save-settings" class="primary" type="button">保存</button>
         <button id="btn-test-key" class="ghost small" type="button">测试连接</button>
+        <button id="btn-test-tts" class="ghost small" type="button">试听语音</button>
       </div>
       <p id="settings-note" class="sub"></p>
     </div>
