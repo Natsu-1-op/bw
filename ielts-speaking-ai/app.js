@@ -620,7 +620,7 @@
     '',
     '【硬性要求】',
     '1. transcript 逐字转写你听到的内容：保留 uh / um / 重复 / 自我更正 / 半截句；不得补全、不得改写、不得替考生纠错；实在听不清写 [unclear]。',
-    '2. 只挑最影响 6.5 的一处硬伤（Part 2 允许最多 2 处）。判据：这个错在 6.0 段位被反复犯、且考官会因此扣分。没有够格的硬伤就返回 null，不要凑。',
+    '2. 把本段录音里所有会影响 6.5 的真实硬伤全部找出来，不设条数上限，按严重程度从高到低排入数组；每条只写 1 句核心错因，不凑数也不漏抓；没有硬伤则返回空数组 []。',
     '3. evidence 必须是 transcript 里逐字出现的原话片段（3–12 个词），不得改写；fix 是改对后的安全句，保留考生原来的意思和细节。',
     '4. natural65 是考生能一口说出来的口语升级句：8–16 词，沿用考生原话的人称和内容，不用书面长难句、不用生僻词、不堆从句。',
     '5. pronTip 只在一个实词被听成另一个词时给出，写清「哪个词 → 应读成 /音/」；正常中国口音不记。',
@@ -652,7 +652,7 @@
       '  "transcript": "逐字稿",',
       '  "fillerCount": 0,',
       '  "answeredDirectly": true,',
-      '  "mustFix": {"tag": "S1|S2|S3|S4", "issue": "中文一句话说清错在哪", "evidence": "原话里的错误片段", "fix": "改对后的安全句"} 或 null,',
+      '  "mustFix": [{"tag": "S1|S2|S3|S4", "issue": "中文一句话说清错在哪", "evidence": "原话里的错误片段", "fix": "改对后的安全句"}]（不限条数，全部真实硬伤按严重度排序；没有则返回 []）,',
       '  "natural65": "一句 6.5 地道替换",',
       '  "pronTip": "一个词 + 读音提醒" 或 null,',
       followUp ? '  "followUpQuestion": "顺着考生刚才原话里的一个具体观点或漏洞追问一句（英文，不超过 12 词，像真人聊天）",' : '',
@@ -670,7 +670,7 @@
       '{',
       '  "transcript": "逐字稿",',
       '  "fillerCount": 0,',
-      '  "mustFix": [{"tag":"S1|S2|S3|S4","issue":"中文一句话说清错在哪","evidence":"原话片段","fix":"改对后的安全句"}] 最多 2 条，没有就给空数组,',
+      '  "mustFix": [{"tag":"S1|S2|S3|S4","issue":"中文一句话说清错在哪","evidence":"原话片段","fix":"改对后的安全句"}]（不限条数，全部真实硬伤按严重度排序；没有则返回 []）,',
       '  "missingBullet": "哪一个要点没展开（英文原句）+ 一句中文提示" 或 null,',
       '  "bridgeSentence": "一句自然的串联句（英文，可用来连接两个要点）",',
       '  "pronTip": "一个词 + 读音提醒" 或 null',
@@ -685,7 +685,7 @@
       '{',
       '  "bands": {"FC": 6.0, "LR": 6.0, "GRA": 6.0, "P": 6.0},',
       '  "summary": "两句中文总评（先说最该改的一件事）",',
-      '  "items": [{"qIndex": 1, "transcript": "逐字稿", "fillerCount": 0, "mustFix": {"tag":"S1|S2|S3|S4","issue":"中文一句话","evidence":"原话片段","fix":"改对后的安全句"} 或 null}],',
+      '  "items": [{"qIndex": 1, "transcript": "逐字稿", "fillerCount": 0, "mustFix": [{"tag":"S1|S2|S3|S4","issue":"中文一句话","evidence":"原话片段","fix":"改对后的安全句"}]}]（mustFix 不限条数，无硬伤给 []）,',
       '  "topFixes": ["这一场最该改的两件事（中文，各一句）"],',
       '  "natural65": ["两句可以直接拿去用的地道替换"]',
       '}',
@@ -731,10 +731,11 @@
     };
   }
 
-  function normMustFix(value, max) {
+  function normMustFix(value, max = 0) {
     if (!value) return [];
     const list = Array.isArray(value) ? value : [value];
-    return list.map(normFix).filter(Boolean).slice(0, max);
+    const out = list.map(normFix).filter(Boolean);
+    return max > 0 ? out.slice(0, max) : out;
   }
 
   async function callSingle(item, take, { followUp = false } = {}) {
@@ -746,7 +747,7 @@
         { inlineData: { mimeType: take.mimeType, data: b64 } },
       ],
     });
-    const fixes = normMustFix(raw.mustFix, 1);
+    const fixes = normMustFix(raw.mustFix);
     return {
       transcript: String(raw.transcript || '').trim(),
       durationSec: Math.max(take.durationSec, Number(raw.durationSec) || 0),
@@ -770,7 +771,7 @@
       ],
       timeoutMs: 110000,
     });
-    const fixes = normMustFix(raw.mustFix, 2);
+    const fixes = normMustFix(raw.mustFix);
     return {
       transcript: String(raw.transcript || '').trim(),
       durationSec: Math.max(take.durationSec, Number(raw.durationSec) || 0),
@@ -1099,6 +1100,7 @@
       btn.disabled = false;
       label.textContent = '开始录音';
       $('record-area').hidden = true;
+      $('prep-box').hidden = true;
       if (discardBtn) discardBtn.hidden = true;
       if (sosBtn) sosBtn.hidden = true;
     }
@@ -1189,28 +1191,44 @@
   }
 
   /* ---------------- Part 2 准备 ---------------- */
+  function renderPrepInputs(item, { speaking = false } = {}) {
+    const box = $('prep-box');
+    const title = box.querySelector('.eyebrow');
+    const mock = state.session && state.session.mode === 'mock';
+    box.hidden = false;
+    if (title) {
+      title.textContent = speaking ? '关键词提示（边看边说）' : '1 分钟准备 · 只写关键词';
+    }
+    if (mock) {
+      $('prep-inputs').innerHTML = '<p class="sub">准备 60 秒：在纸上写关键词，不要写整句。</p>';
+    } else {
+      $('prep-inputs').innerHTML = ['一', '二', '三', '四']
+        .map((n, i) => `<input type="text" data-kw="${i}" placeholder="要点${n}关键词" value="${esc((item.keywords || [])[i] || '')}">`)
+        .join('');
+      $('prep-inputs').oninput = e => {
+        const i = e.target && e.target.dataset ? e.target.dataset.kw : null;
+        if (i != null) {
+          item.keywords = item.keywords || [];
+          item.keywords[Number(i)] = e.target.value;
+          saveDraft();
+        }
+      };
+    }
+    const btn = $('btn-start-early');
+    btn.hidden = speaking;
+    if (!speaking) btn.textContent = mock ? '跳过准备，直接说' : '提前开始说';
+    return btn;
+  }
+
   function startPrep(item) {
     setPhase('idle');
     state.phase = 'prep';
     $('record-area').hidden = true;
-    $('prep-box').hidden = false;
     const mock = state.session.mode === 'mock';
-    $('prep-inputs').innerHTML = mock
-      ? '<p class="sub">准备 60 秒：在纸上写关键词，不要写整句。</p>'
-      : ['一', '二', '三', '四'].map((n, i) => `<input type="text" data-kw="${i}" placeholder="要点${n}关键词" value="${esc((item.keywords || [])[i] || '')}">`).join('');
-    $('prep-inputs').oninput = e => {
-      const i = e.target && e.target.dataset ? e.target.dataset.kw : null;
-      if (i != null) {
-        item.keywords = item.keywords || [];
-        item.keywords[Number(i)] = e.target.value;
-        saveDraft();
-      }
-    };
+    const btn = renderPrepInputs(item, { speaking: false });
 
     const total = 60;
     let left = total;
-    const btn = $('btn-start-early');
-    btn.textContent = mock ? '跳过准备，直接说' : '提前开始说';
     paintPrep(left, total);
 
     let tick = null;
@@ -1245,8 +1263,13 @@
   /* ---------------- 录音与诊断 ---------------- */
   function beginAnswer(item) {
     if (state.prepTimer) { clearInterval(state.prepTimer); state.prepTimer = null; }
-    $('prep-box').hidden = true;
-    if (state.session.mode === 'mock') $('record-area').hidden = false;
+    const mock = state.session && state.session.mode === 'mock';
+    if (item.part === 2 && !mock) {
+      renderPrepInputs(item, { speaking: true });
+    } else {
+      $('prep-box').hidden = true;
+    }
+    if (mock) $('record-area').hidden = false;
     hideFeedback();
     state.feedback = null;
     resetTimer();
@@ -1365,10 +1388,10 @@
         <span class="sub">这一遍没有够格的硬伤</span></div>`;
     } else {
       fixBox.className = 'fb-fix';
-      fixBox.innerHTML = fb.fixes.map(f => `
+      fixBox.innerHTML = fb.fixes.map((f, idx) => `
         <div class="fix-item">
           <div class="fix-head"><span class="tag ${f.tag.toLowerCase()}">${TAG_LABEL[f.tag]}</span>
-            <span class="sub">${fb.fixes.length > 1 ? '最影响 6.5 的两处' : '最影响 6.5 的一处'}</span></div>
+            <span class="sub">第 ${idx + 1}/${fb.fixes.length} 处硬伤</span></div>
           <p class="fix-issue">${esc(f.issue)}</p>
           ${f.fix ? `<p class="fix-pair"><span class="wrong">${esc(f.evidence || '')}</span>${f.evidence ? ' → ' : ''}<span class="right">${esc(f.fix)}</span></p>` : ''}
         </div>`).join('');
@@ -1525,7 +1548,7 @@
       ? `- 模式与用时：${modeName} | ${st.count} 问共 ${totalText}（卡顿 ${st.fillers} 次）`
       : `- 模式与用时：${modeName} | ${st.count} 问均长 ${st.avg}s（卡顿 ${st.fillers} 次）`;
     const l3 = `- 硬伤计数：S1时态=${st.counts.S1}, S2语法搭配=${st.counts.S2}, S3控时切题=${st.counts.S3}, S4发音=${st.counts.S4}`;
-    const l4 = `- 暴露旧错/待盯：${st.pairs.slice(0, 3).join('；') || '无（本轮没暴露够格的硬伤）'}`;
+    const l4 = `- 暴露旧错/待盯：${st.pairs.slice(0, 6).join('；') || '无（本轮没暴露够格的硬伤）'}`;
     const l5 = `- 新收词块/素材：${st.chunks.slice(0, 2).join('；') || '无（本轮没有新的替换句）'}`;
     return [l1, l2, l3, l4, l5].join('\n');
   }
@@ -1557,7 +1580,7 @@
           if (!hit) return;
           r.transcript = String(hit.transcript || r.transcript || '');
           r.fillerCount = Number(hit.fillerCount || 0) || 0;
-          const fixes = normMustFix(hit.mustFix, 1);
+          const fixes = normMustFix(hit.mustFix);
           r.exposed = fixes;
           r.remaining = fixes;
         });
