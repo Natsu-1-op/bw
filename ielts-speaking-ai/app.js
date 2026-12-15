@@ -718,6 +718,22 @@
     ].filter(Boolean).join('\n');
   }
 
+  function fixSentencePrompt(f) {
+    return [
+      '考生正在逐句纠正刚才口语回答里的一处硬伤。',
+      `问题类别：${TAG_LABEL[f.tag] || f.tag}`,
+      `具体问题：${f.issue}`,
+      f.evidence ? `原话错误片段：${f.evidence}` : '',
+      f.fix ? `参考安全改法：${f.fix}` : '',
+      '请听他重说这一句的录音。只要他把该语法/搭配/发音错误真正改对了、表达自然通顺就算过关（不要求逐字照背参考句）。返回 JSON：',
+      '{',
+      '  "transcript": "逐字转写他重说的这一句",',
+      '  "passed": true 或 false,',
+      '  "note": "一句话中文反馈（过关了肯定改对了哪里；没过关点出还差在哪、怎么微调）"',
+      '}',
+    ].filter(Boolean).join('\n');
+  }
+
   /* ---------------- 诊断调用 ---------------- */
   function normFix(f) {
     if (!f || typeof f !== 'object') return null;
@@ -1356,7 +1372,8 @@
     $('btn-retry').textContent = '重新录一遍';
     $('btn-next').hidden = true;
     $('btn-skip').hidden = false;
-    $('btn-skip').onclick = () => { commitResult({ skipped: true }); advance(); };
+    $('btn-skip').textContent = '先跳过';
+    $('btn-skip').onclick = () => { if (isRecording()) discardRecording(); commitResult({ skipped: true }); advance(); };
     setPhase('feedback');
   }
 
@@ -1372,6 +1389,117 @@
     }
   }
 
+  function renderFixList(fb) {
+    const fixBox = $('fb-fix');
+    if (!fixBox || !fb) return;
+    if (!fb.fixes.length) {
+      fixBox.className = 'fb-fix ok';
+      fixBox.innerHTML = `<div class="fix-head"><span class="tag" style="background:#d1fae5;color:#047857">✓ 过关</span>
+        <span class="sub">这一遍没有够格的硬伤</span></div>`;
+      return;
+    }
+    const fixedCount = fb.fixes.filter(x => x.fixed).length;
+    fixBox.className = 'fb-fix';
+    fixBox.innerHTML = `<div class="fix-summary-bar">
+        <span>共 ${fb.fixes.length} 处硬伤 · 已逐句改对 ${fixedCount}/${fb.fixes.length}</span>
+        <span class="sub">先逐句改对，再整段重说</span>
+      </div>`
+      + fb.fixes.map((f, idx) => `
+        <div class="fix-item${f.fixed ? ' fixed' : ''}">
+          <div class="fix-head">
+            <span class="tag ${f.tag.toLowerCase()}">${TAG_LABEL[f.tag]}</span>
+            <span class="sub">第 ${idx + 1}/${fb.fixes.length} 处硬伤</span>
+            ${f.fixed ? '<span class="tag ok-tag">✓ 已改对</span>' : ''}
+          </div>
+          <p class="fix-issue">${esc(f.issue)}</p>
+          ${f.fix ? `<p class="fix-pair"><span class="wrong">${esc(f.evidence || '')}</span>${f.evidence ? ' → ' : ''}<span class="right">${esc(f.fix)}</span></p>` : ''}
+          <div class="fix-tools">
+            ${f.fix ? `<button class="pill small" type="button" data-speak="${esc(f.fix)}">听示范</button>` : ''}
+            <button class="rec-small fix-rec" type="button" data-fix-rec="${idx}">${f.fixed ? '再练一次' : '开口改这句'}</button>
+          </div>
+          ${f.verdict ? `<div class="fix-verdict ${f.fixed ? 'ok' : 'no'}">
+            <p>${f.fixed ? '✅ ' : '⚠️ '}${esc(f.verdict)}</p>
+            ${f.lastTranscript ? `<p class="sub" style="margin-top:4px">刚才听到：${esc(f.lastTranscript)}</p>` : ''}
+          </div>` : ''}
+        </div>`).join('');
+  }
+
+  let activeFixIdx = null;
+  let fixBusy = false;
+
+  async function practiceFix(idx, btn) {
+    const fb = state.feedback;
+    if (!fb || !fb.fixes || !fb.fixes[idx]) return;
+    if (btn && btn.dataset.recording === '1') {
+      requestStop();
+      return;
+    }
+    if (fixBusy) {
+      toast('上一句还在判定中，稍等一下。');
+      return;
+    }
+    if (isRecording()) {
+      toast('先点一下刚才那句结束录音。', 'error');
+      return;
+    }
+    const f = fb.fixes[idx];
+    activeFixIdx = idx;
+    if (btn) {
+      btn.dataset.recording = '1';
+      btn.textContent = '结束 0s';
+    }
+    try {
+      const take = await recordOnce({
+        maxSec: 20,
+        onTick: sec => {
+          if (btn && btn.dataset.recording === '1') {
+            btn.textContent = `结束 ${Math.floor(sec)}s`;
+          }
+        },
+      });
+      if (btn) {
+        btn.dataset.recording = '0';
+        btn.textContent = f.fixed ? '再练一次' : '开口改这句';
+      }
+      if (!take || take.discarded || state.phase !== 'feedback' || state.feedback !== fb) {
+        activeFixIdx = null;
+        return;
+      }
+      if (take.durationSec < 1 || !take.blob || take.blob.size < 600) {
+        activeFixIdx = null;
+        toast('这句录得太短了，再试一次。', 'error');
+        return;
+      }
+      fixBusy = true;
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '判定中…';
+      }
+      const b64 = await blobToBase64(take.blob);
+      const raw = await callGemini({
+        system: EXAMINER_SYSTEM,
+        parts: [
+          { text: fixSentencePrompt(f) },
+          { inlineData: { mimeType: take.mimeType, data: b64 } },
+        ],
+        temperature: 0.2,
+      });
+      if (state.feedback === fb && fb.fixes[idx]) {
+        fb.fixes[idx].fixed = !!raw.passed;
+        fb.fixes[idx].verdict = String(raw.note || (raw.passed ? '这句改对了 ✓' : '还差一点，对照安全句再试一次')).trim();
+        fb.fixes[idx].lastTranscript = String(raw.transcript || '').trim();
+        saveDraft();
+        renderFixList(fb);
+      }
+    } catch (err) {
+      toast(err.message || '单句判定失败', 'error');
+      if (state.feedback === fb) renderFixList(fb);
+    } finally {
+      fixBusy = false;
+      activeFixIdx = null;
+    }
+  }
+
   function presentFeedback(item, fb, take) {
     state.feedback = fb;
     if (!state.firstExposed) state.firstExposed = fb.fixes.slice();
@@ -1381,21 +1509,7 @@
     document.querySelectorAll('#btn-rediag').forEach(n => n.remove());
     document.querySelector('.transcript').hidden = false;
 
-    const fixBox = $('fb-fix');
-    if (!fb.fixes.length) {
-      fixBox.className = 'fb-fix ok';
-      fixBox.innerHTML = `<div class="fix-head"><span class="tag" style="background:#d1fae5;color:#047857">✓ 过关</span>
-        <span class="sub">这一遍没有够格的硬伤</span></div>`;
-    } else {
-      fixBox.className = 'fb-fix';
-      fixBox.innerHTML = fb.fixes.map((f, idx) => `
-        <div class="fix-item">
-          <div class="fix-head"><span class="tag ${f.tag.toLowerCase()}">${TAG_LABEL[f.tag]}</span>
-            <span class="sub">第 ${idx + 1}/${fb.fixes.length} 处硬伤</span></div>
-          <p class="fix-issue">${esc(f.issue)}</p>
-          ${f.fix ? `<p class="fix-pair"><span class="wrong">${esc(f.evidence || '')}</span>${f.evidence ? ' → ' : ''}<span class="right">${esc(f.fix)}</span></p>` : ''}
-        </div>`).join('');
-    }
+    renderFixList(fb);
 
     const natural = $('fb-natural');
     const naturalLabel = natural.querySelector('.eyebrow');
@@ -1436,6 +1550,7 @@
     $('btn-next').hidden = fb.fixes.length > 0 && canRetry;
     $('btn-next').textContent = capped ? '仍然没改对，先继续' : labels.next;
     $('btn-skip').hidden = !fb.fixes.length || capped;
+    $('btn-skip').textContent = state.attempt >= 2 ? '练得差不多了，下一题' : '先跳过';
 
     state.pendingFollowUp = fb.followUp
       ? { part: 3, qIndex: item.qIndex, question: fb.followUp, parentQuestion: item.question, stage: 'followup', topic: item.topic }
@@ -1443,7 +1558,7 @@
 
     setPhase('feedback');
     saveDraft();
-    if (fb.followUp) after(900, () => speak(fb.followUp));
+    if (fb.followUp && !fb.fixes.length) after(900, () => speak(fb.followUp));
   }
 
   function hideFeedback() {
@@ -1912,6 +2027,7 @@
 
     $('btn-retry').onclick = () => {
       if (state.phase !== 'feedback') return;
+      if (isRecording()) discardRecording();
       const item = state.item;
       hideFeedback();
       state.pendingFollowUp = null;
@@ -1919,14 +2035,22 @@
     };
 
     $('btn-next').onclick = () => {
+      if (isRecording()) discardRecording();
       commitResult();
       advance();
     };
 
     $('btn-skip').onclick = () => {
+      if (isRecording()) discardRecording();
       commitResult({ skipped: true });
       advance();
     };
+
+    $('fb-fix').addEventListener('click', e => {
+      const b = e.target.closest('[data-fix-rec]');
+      if (!b) return;
+      practiceFix(Number(b.dataset.fixRec), b);
+    });
 
     $('btn-sos').onclick = askSos;
 

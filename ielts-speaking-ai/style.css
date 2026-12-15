@@ -426,12 +426,39 @@ main { display: block; }
 .fb-fix.ok { background: var(--green-soft); border-color: #a7f3d0; }
 
 .fix-item { border-left: 3px solid var(--red); padding-left: 10px; }
-.fix-item + .fix-item { margin-top: 10px; }
+.fix-item.fixed { border-left-color: var(--green); }
+.fix-item + .fix-item { margin-top: 12px; }
+.fix-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13px;
+  font-weight: 600;
+}
 .fix-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .fix-issue { font-size: 14px; color: var(--ink); margin-top: 4px; overflow-wrap: anywhere; }
 .fix-pair { font-size: 14px; margin-top: 4px; overflow-wrap: anywhere; }
 .fix-pair .wrong { color: var(--red); text-decoration: line-through; text-decoration-thickness: 1px; }
 .fix-pair .right { color: var(--green); font-weight: 600; }
+.fix-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.fix-rec { padding: 5px 12px; font-size: 12px; }
+.fix-verdict {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  background: #f9fafb;
+  border: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.fix-verdict.ok { background: var(--green-soft); border-color: #a7f3d0; color: var(--green); }
+.fix-verdict.no { background: var(--amber-soft); border-color: #fde68a; color: var(--amber); }
+.tag.ok-tag { background: #d1fae5; color: #047857; }
 
 .tag {
   display: inline-block;
